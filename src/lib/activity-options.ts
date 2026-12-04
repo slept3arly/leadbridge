@@ -19,7 +19,6 @@ export const LEGACY_ACTIVITY_RESPONSE_OPTIONS = [
 ] as const;
 
 export const ACTIVITY_INTEREST_OPTIONS = [
-  { value: "INTERESTED", label: "Interested" },
   { value: "NOT_INTERESTED", label: "Not interested" },
   { value: "DETAIL_SHARED", label: "Detail shared" },
   { value: "POSITIVE", label: "Positive" },

@@ -85,7 +85,7 @@ test("lead workflow service persists creation and progress atomically", { skip: 
       const result = await leadWorkflowService.createLeadWithInitialActivity({
         name: "Workflow create WhatsApp", phone: "1234567890", assignedUserId: null,
         initialActivity: {
-          action: "WHATSAPP", response: "REPLIED", interest: "INTERESTED", notes: "Replied",
+          action: "WHATSAPP", response: "REPLIED", interest: "POSITIVE", notes: "Replied",
           scheduleFollowUp: true, followUpDate: "2032-02-04", followUpTime: null,
         },
       }, actorAdmin);

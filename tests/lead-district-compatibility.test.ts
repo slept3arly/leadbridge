@@ -8,7 +8,7 @@ import { buildLeadExportWhere } from "../src/services/export/query-builders";
 import { EXPORT_FIELDS, getDefaultExportColumns } from "../src/lib/export/fields";
 import { getExportCsvHeaders, serializeLeadCsvRow } from "../src/services/export/csv-serialization";
 
-const initialActivity = { action: "CALL", response: "PICKED_UP", interest: "INTERESTED" };
+const initialActivity = { action: "CALL", response: "PICKED_UP", interest: "POSITIVE" };
 const manualCreate = (location: Record<string, unknown>) => createLeadRequestSchema.safeParse({
   name: "District compatibility",
   phone: "1234567890",

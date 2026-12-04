@@ -190,7 +190,7 @@ test("lead filter contract validates activityReason and rejects contradictory re
 
   assert.equal(leadExportFiltersSchema.safeParse({
     responses: ["NOT_PICKED_UP", "NO_RESPONSE"],
-    interests: ["INTERESTED"],
+    interests: ["POSITIVE"],
   }).success, false);
 
   assert.equal(leadExportFiltersSchema.safeParse({
@@ -199,7 +199,7 @@ test("lead filter contract validates activityReason and rejects contradictory re
   }).success, false);
 
   assert.equal(leadExportFiltersSchema.safeParse({
-    interests: ["INTERESTED"],
+    interests: ["POSITIVE"],
     reasons: ["LANGUAGE_BARRIER"],
   }).success, false);
 
@@ -208,7 +208,7 @@ test("lead filter contract validates activityReason and rejects contradictory re
   }).success, false);
 
   assert.equal(leadExportFiltersSchema.safeParse({
-    interests: ["INTERESTED", "NOT_INTERESTED"],
+    interests: ["POSITIVE", "NOT_INTERESTED"],
     reasons: ["NO_CURRENT_REQUIREMENT"],
   }).success, true);
 

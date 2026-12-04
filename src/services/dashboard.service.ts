@@ -20,7 +20,7 @@ type SalesActivityMetricRow = {
   whatsapp: bigint;
   responded: bigint;
   noResponse: bigint;
-  interested: bigint;
+  positive: bigint;
   notInterested: bigint;
 };
 
@@ -276,7 +276,7 @@ export class DashboardService {
             WHERE (entry."type" = 'CALL' AND entry."action" = 'CALL' AND entry."response" IN ('NOT_PICKED_UP', 'SWITCHED_OFF', 'NO_RESPONSE'))
                OR (entry."type" = 'WHATSAPP' AND entry."action" = 'WHATSAPP' AND entry."response" IN ('NOT_REPLIED', 'NO_RESPONSE'))
           ) AS "noResponse",
-          COUNT(DISTINCT event."leadId") FILTER (WHERE entry."interest" IN ('INTERESTED', 'DETAIL_SHARED', 'POSITIVE')) AS "interested",
+          COUNT(DISTINCT event."leadId") FILTER (WHERE entry."interest" IN ('DETAIL_SHARED', 'POSITIVE')) AS "positive",
           COUNT(DISTINCT event."leadId") FILTER (WHERE entry."interest" = 'NOT_INTERESTED') AS "notInterested"
         FROM "ActivityEntry" entry
         INNER JOIN "ActivityEvent" event ON event."id" = entry."eventId"
@@ -292,7 +292,7 @@ export class DashboardService {
     const whatsapp = Number(activityMetricsRow?.whatsapp ?? BigInt(0));
     const responded = Number(activityMetricsRow?.responded ?? BigInt(0));
     const noResponse = Number(activityMetricsRow?.noResponse ?? BigInt(0));
-    const interested = Number(activityMetricsRow?.interested ?? BigInt(0));
+    const positive = Number(activityMetricsRow?.positive ?? BigInt(0));
     const notInterested = Number(activityMetricsRow?.notInterested ?? BigInt(0));
 
     const myLeadsTotal = leadStats.reduce((sum, s) => sum + s._count.id, 0);
@@ -336,7 +336,7 @@ export class DashboardService {
         whatsapp,
         responded,
         noResponse,
-        interested,
+        positive,
         notInterested,
       },
     };

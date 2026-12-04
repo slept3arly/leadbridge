@@ -289,13 +289,13 @@ test("activity action, response, interest, and occurredAt filters share one rela
     activityTo: "2026-03-05",
     actions: ["CALL", "WHATSAPP", "CALL"],
     responses: ["PICKED_UP", "REPLIED", "PICKED_UP"],
-    interests: ["INTERESTED"],
+    interests: ["POSITIVE"],
   });
   const where = buildLeadExportWhere(filters, admin);
   const json = JSON.stringify(where);
   assert.match(json, /"createdAt":\{"gte":"2026-03-01T00:00:00.000Z","lt":"2026-03-03T00:00:00.000Z"\}/);
   assert.match(json, /"activityEvents":\{"some":\{"occurredAt":\{"gte":"2026-03-04T00:00:00.000Z","lt":"2026-03-06T00:00:00.000Z"\}/);
-  assert.match(json, /"entries":\{"some":\{"type":\{"in":\["CALL","WHATSAPP"\]\},"action":\{"in":\["CALL","WHATSAPP"\]\},"response":\{"in":\["PICKED_UP","REPLIED"\]\},"interest":\{"in":\["INTERESTED"\]\}\}\}\}\}/);
+  assert.match(json, /"entries":\{"some":\{"type":\{"in":\["CALL","WHATSAPP"\]\},"action":\{"in":\["CALL","WHATSAPP"\]\},"response":\{"in":\["PICKED_UP","REPLIED"\]\},"interest":\{"in":\["POSITIVE"\]\}\}\}\}\}/);
   assert.equal((where.AND as unknown[]).filter((clause) => JSON.stringify(clause).includes("activityEvents")).length, 1);
 });
 
@@ -317,12 +317,12 @@ test("activity presets use UTC event occurrence boundaries and absent response m
 
 test("legacy Lead adapter accepts exact domain filters and rejects invalid or malformed values", () => {
   const parsed = parseLegacyLeadExport(new URLSearchParams(
-    "status=NEW%2CLOST%2CNEW&priority=HIGH%2CURGENT&category=CLINIC&source=source-1%2Csource-2&activityDate=custom&activityFrom=2026-01-01&activityTo=2026-01-01&activityAction=CALL%2CWHATSAPP&activityResponse=PICKED_UP%2CREPLIED&activityInterest=INTERESTED&archived=false&assignedUserId=unassigned",
+    "status=NEW%2CLOST%2CNEW&priority=HIGH%2CURGENT&category=CLINIC&source=source-1%2Csource-2&activityDate=custom&activityFrom=2026-01-01&activityTo=2026-01-01&activityAction=CALL%2CWHATSAPP&activityResponse=PICKED_UP%2CREPLIED&activityInterest=POSITIVE&archived=false&assignedUserId=unassigned",
   ));
   assert.deepEqual(parsed.filters.status, ["NEW", "LOST"]);
   assert.deepEqual(parsed.filters.actions, ["CALL", "WHATSAPP"]);
   assert.deepEqual(parsed.filters.responses, ["PICKED_UP", "REPLIED"]);
-  assert.deepEqual(parsed.filters.interests, ["INTERESTED"]);
+  assert.deepEqual(parsed.filters.interests, ["POSITIVE"]);
   assert.equal(parsed.filters.archived, "active");
   assert.equal(parsed.filters.assignedUnassigned, true);
   assert.deepEqual(parsed.filters.sourceIds, ["source-1", "source-2"]);

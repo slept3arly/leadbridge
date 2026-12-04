@@ -15,7 +15,7 @@ import { serializeLeadCsvRow } from "../src/services/export/csv-serialization";
 const validActivity = {
   action: "CALL",
   response: "PICKED_UP",
-  interest: "INTERESTED",
+  interest: "POSITIVE",
   notes: null,
   scheduleFollowUp: false,
   followUpDate: null,
@@ -76,16 +76,18 @@ test("new Reason values preserve the conditional NOT_INTERESTED rule and canonic
     assert.equal(leadProgressRequestSchema.safeParse({ ...validActivity, interest: "NOT_INTERESTED", reason: value }).success, true);
   }
   assert.deepEqual(added.map(([value]) => ACTIVITY_REASON_OPTIONS.some((option) => option.value === value)), [true, true, true]);
-  assert.equal(interactionActivitySchema.safeParse({ ...validActivity, interest: "INTERESTED", reason: added[0][0] }).success, false);
+  assert.equal(interactionActivitySchema.safeParse({ ...validActivity, interest: "POSITIVE", reason: added[0][0] }).success, false);
   assert.equal(interactionActivitySchema.safeParse({ ...validActivity, interest: "NOT_INTERESTED", reason: null }).success, false);
 });
 
 test("new Interest values and Call cut/Hold are accepted without changing Not Interested reason rules", () => {
   assert.equal(ACTIVITY_INTEREST_OPTIONS.find(({ value }) => value === "NOT_INTERESTED")?.label, "Not interested");
+  assert.equal(ACTIVITY_INTEREST_OPTIONS.some(({ value }) => (value as string) === "INTERESTED"), false);
   for (const interest of ["DETAIL_SHARED", "POSITIVE"]) {
     assert.ok(ACTIVITY_INTEREST_OPTIONS.some((option) => option.value === interest));
     assert.equal(interactionActivitySchema.safeParse({ ...validActivity, interest }).success, true);
   }
+  assert.equal(interactionActivitySchema.safeParse({ ...validActivity, interest: "INTERESTED" }).success, false);
   assert.equal(activityReasonSchema.safeParse("CALL_CUT_HOLD").success, true);
   assert.equal(getActivityReasonLabel("CALL_CUT_HOLD"), "Call cut/Hold");
   assert.equal(interactionActivitySchema.safeParse({ ...validActivity, interest: "NOT_INTERESTED", reason: "CALL_CUT_HOLD" }).success, true);

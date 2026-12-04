@@ -61,7 +61,7 @@ function assertCatalog(name: string, options: readonly { value: string; label: s
 const validCall = {
   action: "CALL",
   response: "PICKED_UP",
-  interest: "INTERESTED",
+  interest: "POSITIVE",
   notes: "Spoke with the contact",
 };
 
@@ -101,6 +101,7 @@ test("central label catalogs cover every workflow enum value without changing st
   for (const option of ACTIVITY_INTEREST_OPTIONS) {
     assert.equal(leadExportFiltersSchema.safeParse({ interests: [option.value] }).success, true, `${option.value} is export-filterable`);
   }
+  assert.equal(leadExportFiltersSchema.safeParse({ interests: ["INTERESTED"] }).success, false);
   for (const option of ACTIVITY_REASON_OPTIONS) {
     assert.equal(leadExportFiltersSchema.safeParse({ reasons: [option.value], interests: ["NOT_INTERESTED"] }).success, true, `${option.value} is export-filterable`);
   }
@@ -127,15 +128,23 @@ test("central label catalogs cover every workflow enum value without changing st
   }
 });
 
+test("retiring INTERESTED maps stored activity values to POSITIVE before dropping the enum value", () => {
+  const migration = readFileSync("prisma/migrations/20261126120000_remove_interested_interest/migration.sql", "utf8");
+  assert.equal(enumValues("InterestType").includes("INTERESTED"), false);
+  assert.match(migration, /WHEN 'INTERESTED' THEN 'POSITIVE'/);
+  assert.match(migration, /ELSE "interest"::text/);
+  assert.match(migration, /DROP TYPE "InterestType_old"/);
+});
+
 test("interaction contract requires compatible responses and conditional interest", () => {
   assert.equal(interactionActivitySchema.safeParse(validCall).success, true);
   assert.equal(interactionActivitySchema.safeParse({ ...validCall, response: "REPLIED" }).success, false);
   assert.equal(interactionActivitySchema.safeParse({ ...validCall, interest: null }).success, false);
   for (const response of ["PICKED_UP", "NOT_PICKED_UP", "INVALID_NUMBER", "SWITCHED_OFF"]) {
-    assert.equal(interactionActivitySchema.safeParse({ ...validCall, response, interest: response === "PICKED_UP" ? "INTERESTED" : null }).success, true);
+    assert.equal(interactionActivitySchema.safeParse({ ...validCall, response, interest: response === "PICKED_UP" ? "POSITIVE" : null }).success, true);
   }
   for (const response of ["REPLIED", "NOT_REPLIED"]) {
-    assert.equal(interactionActivitySchema.safeParse({ ...validCall, action: "WHATSAPP", response, interest: response === "REPLIED" ? "INTERESTED" : null }).success, true);
+    assert.equal(interactionActivitySchema.safeParse({ ...validCall, action: "WHATSAPP", response, interest: response === "REPLIED" ? "POSITIVE" : null }).success, true);
   }
   assert.equal(interactionActivitySchema.safeParse({ ...validCall, response: "NO_RESPONSE", interest: null }).success, false);
   assert.equal(interactionActivitySchema.safeParse({ ...validCall, action: "WHATSAPP", response: "REPLIED" }).success, true);

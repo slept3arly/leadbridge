@@ -65,7 +65,6 @@ enum ResponseType {
 }
 
 enum InterestType {
-  INTERESTED
   NOT_INTERESTED
   DETAIL_SHARED
   POSITIVE

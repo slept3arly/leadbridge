@@ -201,7 +201,7 @@ All request bodies are validated with Zod schemas from `src/lib/validation.ts`:
 
 The `LeadStatus` enum adds `REPEATED` without rewriting historical records. Lead status writes through the manual create, patch, and activity workflows accept `NEW`, `OLD`, `CONVERTED`, and `REPEATED`; Repeated has no special transition side effects. It appears in dashboard and report status breakdowns; the existing active/won/lost summary definitions are unchanged. Historical `LOST`, `SPAM`, and `ON_HOLD` records remain readable and filterable.
 
-Interest values are `INTERESTED` (Interested), `NOT_INTERESTED` (Not interested), `DETAIL_SHARED` (Detail shared), and `POSITIVE` (Positive). The existing `NOT_INTERESTED` identifier and label are retained. `DETAIL_SHARED` and `POSITIVE` are accepted in activity creation, editing, follow-up completion, and filters; the Sales dashboard's Interested metric includes these positive classifications. The existing rule remains: only `NOT_INTERESTED` accepts or requires a Reason. The shared `ActivityReason` enum adds `CALL_CUT_HOLD` (Call cut/Hold) and preserves all earlier values, including the healthcare-product reasons. Existing activity records are not rewritten; null historical Reasons remain valid.
+Interest values are `NOT_INTERESTED` (Not interested), `DETAIL_SHARED` (Detail shared), and `POSITIVE` (Positive). Existing `INTERESTED` activity records are migrated to `POSITIVE`; the enum and user-facing controls no longer expose `INTERESTED`. The new positive classifications are accepted in activity creation, editing, follow-up completion, and filters; the Sales dashboard's Positive responses metric includes Detail shared and Positive. Only `NOT_INTERESTED` accepts or requires a Reason. The shared `ActivityReason` enum adds `CALL_CUT_HOLD` (Call cut/Hold) and preserves all earlier values, including the healthcare-product reasons. Null historical Reasons remain valid.
 
 City and District are independent optional fields. Each value is trimmed and validated independently; differing values are accepted. City-only and District-only requests write only the supplied field, and omitted PATCH fields remain unchanged. Lead create, patch, list, and detail responses include both fields. The lead-list API supports `filter.district` as a case-insensitive substring filter. The export `city` filter continues to query `Lead.city` only. District is a default selectable export field and emits an empty CSV cell when null.
 
@@ -214,7 +214,7 @@ Product is omitted from the manual Add/Edit Lead forms. The optional `product` r
   "initialActivity": {
     "action": "CALL",
     "response": "PICKED_UP",
-    "interest": "INTERESTED",
+    "interest": "POSITIVE",
     "notes": "Requested a product catalogue.",
     "scheduleFollowUp": true,
     "followUpDate": "2026-12-01T10:00:00.000Z",

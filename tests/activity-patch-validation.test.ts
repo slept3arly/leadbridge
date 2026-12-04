@@ -10,7 +10,7 @@ test("activity PATCH rejects action-only changes that make the stored response i
   assert.equal(incompatible?.success, false);
 
   const invalid = validateActivityOutcomePatch(
-    { action: "CALL", response: "PICKED_UP", interest: "INTERESTED" },
+    { action: "CALL", response: "PICKED_UP", interest: "POSITIVE" },
     { action: "WHATSAPP" },
   );
   assert.equal(invalid?.success, false);
@@ -38,7 +38,7 @@ test("a successful response requires interest in the resulting state", () => {
   assert.equal(missingInterest?.success, false);
 
   const clearingRequiredInterest = validateActivityOutcomePatch(
-    { action: "CALL", response: "PICKED_UP", interest: "INTERESTED" },
+    { action: "CALL", response: "PICKED_UP", interest: "POSITIVE" },
     { interest: null },
   );
   assert.equal(clearingRequiredInterest?.success, false);
@@ -46,13 +46,13 @@ test("a successful response requires interest in the resulting state", () => {
 
 test("activity PATCH accepts a valid interest update and skips outcome validation for notes-only changes", () => {
   const validInterest = validateActivityOutcomePatch(
-    { action: "CALL", response: "PICKED_UP", interest: "INTERESTED" },
+    { action: "CALL", response: "PICKED_UP", interest: "POSITIVE" },
     { interest: "NOT_INTERESTED", reason: "LANGUAGE_BARRIER" },
   );
   assert.equal(validInterest?.success, true);
 
   const notesOnlyOnValidActivity = validateActivityOutcomePatch(
-    { action: "CALL", response: "PICKED_UP", interest: "INTERESTED" },
+    { action: "CALL", response: "PICKED_UP", interest: "POSITIVE" },
     {},
   );
   assert.equal(notesOnlyOnValidActivity, null);
@@ -67,13 +67,13 @@ test("activity PATCH accepts a valid interest update and skips outcome validatio
 test("activity PATCH accepts the added Interest classifications while keeping Not Interested reasons conditional", () => {
   for (const interest of ["DETAIL_SHARED", "POSITIVE"] as const) {
     const valid = validateActivityOutcomePatch(
-      { action: "CALL", response: "PICKED_UP", interest: "INTERESTED" },
+      { action: "CALL", response: "PICKED_UP", interest: "POSITIVE" },
       { interest },
     );
     assert.equal(valid?.success, true, `${interest} is accepted`);
   }
   const notInterestedWithoutReason = validateActivityOutcomePatch(
-    { action: "CALL", response: "PICKED_UP", interest: "INTERESTED" },
+    { action: "CALL", response: "PICKED_UP", interest: "POSITIVE" },
     { interest: "NOT_INTERESTED" },
   );
   assert.equal(notInterestedWithoutReason?.success, false);

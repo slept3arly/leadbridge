@@ -108,7 +108,7 @@ test("LeadService preserves import and legacy initial-activity creation behavior
       const result = await leadService.create(parsedLead({
         ...leadInput("sales"),
         initialActivity: {
-          action: "CALL", response: "PICKED_UP", interest: "INTERESTED", notes: "Initial call",
+          action: "CALL", response: "PICKED_UP", interest: "POSITIVE", notes: "Initial call",
           scheduleFollowUp: true, followUpDate: "2026-12-01T10:00:00.000Z", followUpTime: "10:00",
         },
       }), { id: salesId, role: "SALES", salesPrivilege: "SENIOR" });

@@ -153,7 +153,7 @@ test("advanced lead filters serialize exact table values and All Responses adds 
     responses: ["PICKED_UP", "REPLIED"],
     priorities: ["HIGH", "URGENT"],
     categories: ["CLINIC", "HOSPITAL"],
-    interests: ["INTERESTED", "NOT_INTERESTED"],
+    interests: ["POSITIVE", "NOT_INTERESTED"],
     archived: "archived",
     activityDate: "custom",
     activityFrom: "2026-11-01",
@@ -167,7 +167,7 @@ test("advanced lead filters serialize exact table values and All Responses adds 
     assert.equal(advanced.params.get("activityResponse"), "PICKED_UP,REPLIED");
     assert.equal(advanced.params.get("priority"), "HIGH,URGENT");
     assert.equal(advanced.params.get("category"), "CLINIC,HOSPITAL");
-    assert.equal(advanced.params.get("activityInterest"), "INTERESTED,NOT_INTERESTED");
+    assert.equal(advanced.params.get("activityInterest"), "POSITIVE,NOT_INTERESTED");
     assert.equal(advanced.params.get("archived"), "true");
     assert.equal(advanced.params.get("activityDate"), "custom");
     assert.equal(advanced.params.get("activityFrom"), "2026-11-01");
@@ -222,7 +222,7 @@ test("contextual shortcuts map supported state and block filters the live route 
   assert.deepEqual(getContextualExportParams("leads", "?filter.assignedUserId=unassigned").params, { assignedUserId: "unassigned", archived: "false" });
   assert.deepEqual(getContextualExportParams("leads", "?filter.priority=HIGH").params, { priority: "HIGH", archived: "false" });
   assert.deepEqual(getContextualExportParams("leads", "?filter.activityDate=today&dateFrom=2026-11-01T00%3A00%3A00.000Z&dateTo=2026-11-07T23%3A59%3A59.999Z").params, { activityDate: "today", archived: "false" });
-  assert.deepEqual(getContextualExportParams("leads", "?filter.activityResponse=REPLIED&filter.activityInterest=INTERESTED&filter.source=source-1&filter.archived=true").params, { source: "source-1", activityResponse: "REPLIED", activityInterest: "INTERESTED", archived: "true" });
+  assert.deepEqual(getContextualExportParams("leads", "?filter.activityResponse=REPLIED&filter.activityInterest=POSITIVE&filter.source=source-1&filter.archived=true").params, { source: "source-1", activityResponse: "REPLIED", activityInterest: "POSITIVE", archived: "true" });
   assert.ok(getContextualExportParams("leads", "?filter.followUp=overdue").error);
   assert.ok(getContextualExportParams("users", "?search=alex").error);
   assert.deepEqual(getContextualExportParams("users", "?page=2&pageSize=25&sortBy=name"), { params: {} });
@@ -248,9 +248,9 @@ test("contextual Leads export separates created-date and activity-date constrain
   const activityWithoutDate = getContextualExportParams("leads", "?filter.activityAction=CALL&filter.activityResponse=REPLIED");
   assert.deepEqual(activityWithoutDate.params, { activityAction: "CALL", activityResponse: "REPLIED", archived: "false" });
 
-  const createdDateAndActivity = getContextualExportParams("leads", "?filter.activityAction=CALL&filter.activityInterest=INTERESTED&dateFrom=2026-11-01T00%3A00%3A00.000Z&dateTo=2026-11-07T23%3A59%3A59.999Z");
+  const createdDateAndActivity = getContextualExportParams("leads", "?filter.activityAction=CALL&filter.activityInterest=POSITIVE&dateFrom=2026-11-01T00%3A00%3A00.000Z&dateTo=2026-11-07T23%3A59%3A59.999Z");
   assert.deepEqual(createdDateAndActivity.params, {
-    activityAction: "CALL", activityInterest: "INTERESTED",
+    activityAction: "CALL", activityInterest: "POSITIVE",
     from: "2026-11-01T00:00:00.000Z", to: "2026-11-07T23:59:59.999Z", archived: "false",
   });
   assert.equal("activityFrom" in createdDateAndActivity.params, false);
@@ -299,21 +299,21 @@ test("leads smart filter dependencies enforce response, interest, and reason rul
   assert.deepEqual(mixedResponses.interests, ["NOT_INTERESTED"]);
   assert.deepEqual(mixedResponses.reasons, ["PERSONAL_USE"]);
 
-  // Interest excludes NOT_INTERESTED -> Reason disabled & cleared
-  const interestedOnly = reconcileLeadActivityFilters({
+  // Positive classifications exclude NOT_INTERESTED -> Reason disabled & cleared
+  const positiveOnly = reconcileLeadActivityFilters({
     responses: ["PICKED_UP"],
-    interests: ["INTERESTED"],
+    interests: ["POSITIVE"],
     reasons: ["PERSONAL_USE"],
   });
-  assert.equal(interestedOnly.interestEnabled, true);
-  assert.equal(interestedOnly.reasonEnabled, false);
-  assert.deepEqual(interestedOnly.reasons, []);
-  assert.equal(interestedOnly.clearedReasons, true);
+  assert.equal(positiveOnly.interestEnabled, true);
+  assert.equal(positiveOnly.reasonEnabled, false);
+  assert.deepEqual(positiveOnly.reasons, []);
+  assert.equal(positiveOnly.clearedReasons, true);
 
-  // Interest includes NOT_INTERESTED alongside INTERESTED -> Reason enabled with explanation
+  // Interest includes NOT_INTERESTED alongside POSITIVE -> Reason enabled with explanation
   const bothInterests = reconcileLeadActivityFilters({
     responses: [],
-    interests: ["INTERESTED", "NOT_INTERESTED"],
+    interests: ["POSITIVE", "NOT_INTERESTED"],
     reasons: ["NO_CURRENT_REQUIREMENT"],
   });
   assert.equal(bothInterests.interestEnabled, true);
@@ -334,7 +334,7 @@ test("leads smart filter dependencies enforce response, interest, and reason rul
   assert.equal(buildExportQuery("leads", {
     ...createDefaultExportSelection(),
     responses: ["NOT_PICKED_UP"],
-    interests: ["INTERESTED"],
+    interests: ["POSITIVE"],
   }, admin, now).ok, false);
   assert.equal(buildExportQuery("leads", {
     ...createDefaultExportSelection(),

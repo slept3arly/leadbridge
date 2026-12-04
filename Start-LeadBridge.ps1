@@ -123,7 +123,7 @@ try {
 
     # Increase Node.js heap for build.
     $PreviousNodeOptions = $env:NODE_OPTIONS
-    $env:NODE_OPTIONS = "--max-old-space-size=6144"
+    $env:NODE_OPTIONS = "--max-old-space-size=4096"
 
     try {
         # Preserve previous production build.

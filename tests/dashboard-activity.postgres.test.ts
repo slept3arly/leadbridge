@@ -39,7 +39,7 @@ test("dashboard activity aggregates preserve entry counts, distinct lead counts,
       dashboardService.sales(salesId),
     ]);
 
-    const addInteraction = (leadId: string, actorId: string, occurredAt: Date, type: "CALL" | "WHATSAPP", response: "PICKED_UP" | "NOT_PICKED_UP" | "NO_RESPONSE" | "REPLIED" | "NOT_REPLIED", interest?: "INTERESTED" | "NOT_INTERESTED") =>
+    const addInteraction = (leadId: string, actorId: string, occurredAt: Date, type: "CALL" | "WHATSAPP", response: "PICKED_UP" | "NOT_PICKED_UP" | "NO_RESPONSE" | "REPLIED" | "NOT_REPLIED", interest?: "DETAIL_SHARED" | "POSITIVE" | "NOT_INTERESTED") =>
       prisma.activityEvent.create({
         data: {
           leadId,
@@ -58,20 +58,20 @@ test("dashboard activity aggregates preserve entry counts, distinct lead counts,
       });
 
     await Promise.all([
-      addInteraction(leadA.id, salesId, start, "CALL", "PICKED_UP", "INTERESTED"),
-      addInteraction(leadA.id, salesId, end, "CALL", "NOT_PICKED_UP", "INTERESTED"),
+      addInteraction(leadA.id, salesId, start, "CALL", "PICKED_UP", "POSITIVE"),
+      addInteraction(leadA.id, salesId, end, "CALL", "NOT_PICKED_UP", "POSITIVE"),
       addInteraction(leadA.id, salesId, end, "WHATSAPP", "REPLIED", "NOT_INTERESTED"),
       addInteraction(leadB.id, otherSalesId, start, "CALL", "NOT_PICKED_UP"),
       addInteraction(leadA.id, salesId, yesterday, "CALL", "PICKED_UP"),
       // Sales metrics have an inclusive lower bound only; Admin metrics are bounded to the current UTC day.
-      addInteraction(leadC.id, salesId, tomorrow, "CALL", "PICKED_UP", "INTERESTED"),
+      addInteraction(leadC.id, salesId, tomorrow, "CALL", "PICKED_UP", "POSITIVE"),
       prisma.activityEvent.create({
         data: {
           leadId: leadD.id,
           actorId: salesId,
           type: "SYSTEM",
           occurredAt: start,
-          entries: { create: [{ type: "UPDATED", interest: "INTERESTED" }] },
+          entries: { create: [{ type: "UPDATED", interest: "DETAIL_SHARED" }] },
         },
       }),
     ]);
@@ -103,7 +103,7 @@ test("dashboard activity aggregates preserve entry counts, distinct lead counts,
       whatsapp: 1,
       responded: 2,
       noResponse: 1,
-      interested: 3,
+      positive: 3,
       notInterested: 1,
     });
   } finally {

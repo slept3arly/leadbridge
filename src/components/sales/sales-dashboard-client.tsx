@@ -57,7 +57,7 @@ interface SalesDashboardData {
     whatsapp: number;
     responded: number;
     noResponse: number;
-    interested: number;
+    positive: number;
     notInterested: number;
   };
 }
@@ -79,16 +79,16 @@ function AgendaRow({ item, onOpen }: { item: UpcomingFollowUp; onOpen: (leadId: 
 
   return (
     <tr
-      className="cursor-pointer border-b border-[var(--color-border)] transition hover:bg-slate-50/50 last:border-b-0"
+      className="cursor-pointer border-b border-border transition hover:bg-slate-50/50 last:border-b-0"
       onClick={() => onOpen(item.leadId)}
     >
-      <td className="px-4 py-3 text-sm text-[var(--color-muted)] whitespace-nowrap">{dateStr}</td>
-      <td className="px-4 py-3 text-sm text-[var(--color-muted)] whitespace-nowrap">{timeStr}</td>
+      <td className="px-4 py-3 text-sm text-muted whitespace-nowrap">{dateStr}</td>
+      <td className="px-4 py-3 text-sm text-muted whitespace-nowrap">{timeStr}</td>
       <td className="px-4 py-3">
-        <p className="text-sm font-semibold text-[var(--color-ink)]">{getLeadDisplayName(item.leadName)}</p>
-        {item.leadNumber && <p className="text-xs text-[var(--color-muted)]">#{item.leadNumber}</p>}
+        <p className="text-sm font-semibold text-ink">{getLeadDisplayName(item.leadName)}</p>
+        {item.leadNumber && <p className="text-xs text-muted">#{item.leadNumber}</p>}
       </td>
-      <td className="px-4 py-3 text-sm text-[var(--color-muted)]">{item.company ?? "-"}</td>
+      <td className="px-4 py-3 text-sm text-muted">{item.company ?? "-"}</td>
       <td className="px-4 py-3">
         <div className="flex flex-wrap gap-1">
           <Badge label={getPriorityLabel(item.priority)} />
@@ -112,7 +112,7 @@ export function SalesDashboardClient({ data }: { data: SalesDashboardData }) {
 
       {/* Section 1: What Needs My Attention */}
       <section>
-        <h2 className="mb-4 text-base font-semibold text-[var(--color-ink)]">What Needs My Attention</h2>
+        <h2 className="mb-4 text-base font-semibold text-ink">What Needs My Attention</h2>
         <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
           <KpiCard
             title="Overdue Follow-ups"
@@ -144,8 +144,8 @@ export function SalesDashboardClient({ data }: { data: SalesDashboardData }) {
       {/* Section 2: My Pipeline */}
       <section>
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-[var(--color-ink)]">My Pipeline</h2>
-          <Link href="/sales/my-leads" className="text-xs font-medium text-[var(--color-brand)] hover:underline">
+          <h2 className="text-base font-semibold text-ink">My Pipeline</h2>
+          <Link href="/sales/my-leads" className="text-xs font-medium text-brand hover:underline">
             View All Leads
           </Link>
         </div>
@@ -157,7 +157,7 @@ export function SalesDashboardClient({ data }: { data: SalesDashboardData }) {
                 <Card className="cursor-pointer transition hover:shadow-md p-4">
                   <div className="flex items-center justify-between">
                     <Badge label={getStatusLabel(status)} />
-                    <span className="text-2xl font-semibold text-[var(--color-ink)]">{item?.count ?? 0}</span>
+                    <span className="text-2xl font-semibold text-ink">{item?.count ?? 0}</span>
                   </div>
                 </Card>
               </Link>
@@ -172,7 +172,7 @@ export function SalesDashboardClient({ data }: { data: SalesDashboardData }) {
                 <Card className="cursor-pointer transition hover:shadow-md p-4">
                   <div className="flex items-center justify-between">
                     <Badge label={getPriorityLabel(priority)} />
-                    <span className="text-2xl font-semibold text-[var(--color-ink)]">{item?.count ?? 0}</span>
+                    <span className="text-2xl font-semibold text-ink">{item?.count ?? 0}</span>
                   </div>
                 </Card>
               </Link>
@@ -183,7 +183,7 @@ export function SalesDashboardClient({ data }: { data: SalesDashboardData }) {
 
       {/* Section 3: Today's Activity */}
       <section>
-        <h2 className="mb-4 text-base font-semibold text-[var(--color-ink)]">Today&apos;s Activity</h2>
+        <h2 className="mb-4 text-base font-semibold text-ink">Today&apos;s Activity</h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
           <KpiCard
             title="Worked Leads"
@@ -218,10 +218,10 @@ export function SalesDashboardClient({ data }: { data: SalesDashboardData }) {
             href="/sales/my-leads?filter.activityDate=today&filter.activityResponse=NO_RESPONSE"
           />
           <KpiCard
-            title="Interested"
-            count={data.insights.interested}
-            description="Leads showing interest today"
-            href="/sales/my-leads?filter.activityDate=today&filter.activityInterest=INTERESTED"
+            title="Positive responses"
+            count={data.insights.positive}
+            description="Leads with details shared or a positive response today"
+            href="/sales/my-leads?filter.activityDate=today&filter.activityInterest=DETAIL_SHARED,POSITIVE"
           />
           <KpiCard
             title={getActivityInterestLabel("NOT_INTERESTED")}
@@ -235,9 +235,9 @@ export function SalesDashboardClient({ data }: { data: SalesDashboardData }) {
       {/* Section 4: Upcoming Follow-ups */}
       <section>
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-[var(--color-ink)]">Upcoming Follow-ups</h2>
+          <h2 className="text-base font-semibold text-ink">Upcoming Follow-ups</h2>
           {data.attention.weekFollowUpCount > 0 && (
-            <Link href="/sales/tasks" className="text-xs font-medium text-[var(--color-brand)] hover:underline">
+            <Link href="/sales/tasks" className="text-xs font-medium text-brand hover:underline">
               View All ({data.attention.weekFollowUpCount} this week)
             </Link>
           )}
@@ -246,12 +246,12 @@ export function SalesDashboardClient({ data }: { data: SalesDashboardData }) {
           <Card className="p-0 overflow-hidden">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-[var(--color-border)] bg-slate-50/80">
-                  <th className="px-4 py-3 text-xs font-semibold uppercase tracking-[0.05em] text-[var(--color-muted)]">Date</th>
-                  <th className="px-4 py-3 text-xs font-semibold uppercase tracking-[0.05em] text-[var(--color-muted)]">Time</th>
-                  <th className="px-4 py-3 text-xs font-semibold uppercase tracking-[0.05em] text-[var(--color-muted)]">Lead</th>
-                  <th className="px-4 py-3 text-xs font-semibold uppercase tracking-[0.05em] text-[var(--color-muted)]">Customer</th>
-                  <th className="px-4 py-3 text-xs font-semibold uppercase tracking-[0.05em] text-[var(--color-muted)]">Tags</th>
+                <tr className="border-b border-border bg-slate-50/80">
+                  <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-muted">Date</th>
+                  <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-muted">Time</th>
+                  <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-muted">Lead</th>
+                  <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-muted">Customer</th>
+                  <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-muted">Tags</th>
                 </tr>
               </thead>
               <tbody>

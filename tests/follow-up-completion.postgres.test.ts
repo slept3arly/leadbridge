@@ -92,7 +92,7 @@ test("PostgreSQL follow-up completion is an atomic pending-to-completed transiti
       const nextDueDate = new Date("2030-03-01T10:00:00.000Z");
       const request = () => followUpService.complete(fixture.followUpId, {
         note: "Completed concurrently",
-        activity: { action: "CALL", response: "PICKED_UP", interest: "INTERESTED", notes: "Spoke to customer" },
+        activity: { action: "CALL", response: "PICKED_UP", interest: "POSITIVE", notes: "Spoke to customer" },
         nextFollowUp: { dueDate: nextDueDate, dueTime: "10:00" },
       }, fixture.actor);
 
