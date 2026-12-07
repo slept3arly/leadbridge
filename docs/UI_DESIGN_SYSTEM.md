@@ -27,7 +27,7 @@ The current Sales UI (specifically the pages under `src/app/(dashboard)/sales/` 
 
 | Page | Path | Establishes |
 |------|------|-------------|
-| Sales Dashboard | `src/app/(dashboard)/sales/page.tsx` | Dashboard layout, KPI cards, pipeline cards, inline tables, section hierarchy |
+| Sales Dashboard | `src/app/(dashboard)/sales/page.tsx` | Dashboard layout, follow-up KPI cards, New/Old lead activity tree, and section hierarchy |
 | My Leads | `src/app/(dashboard)/sales/my-leads/page.tsx` | DataTable, search/filter/sort controls, pagination, lead detail modal, empty state |
 | Attention Center | `src/app/(dashboard)/sales/tasks/page.tsx` | KPI summary, segmented control filtering, attention cards, card grid |
 | Profile | `src/app/(dashboard)/sales/profile/page.tsx` | Card layout, field display, badge usage, profile hero |

@@ -109,7 +109,7 @@ test("central label catalogs cover every workflow enum value without changing st
   const salesDashboard = readFileSync("src/components/sales/sales-dashboard-client.tsx", "utf8");
   const adminReports = readFileSync("src/components/admin/admin-reports.tsx", "utf8");
   assert.match(dashboard, /statusBreakdown: LEAD_STATUSES\.map/);
-  assert.match(salesDashboard, /PIPELINE_STATUSES = LEAD_STATUSES\.map/);
+  assert.match(salesDashboard, /getStatusLabel\(branch\.status\)/);
   assert.match(adminReports, /LEAD_STATUSES\.some\(\(status\) => status\.value === s\.status\)/);
   for (const priority of ["LOW", "MEDIUM", "HIGH", "URGENT", "COLD"]) {
     assert.equal(leadExportFiltersSchema.safeParse({ priority: [priority] }).success, true);

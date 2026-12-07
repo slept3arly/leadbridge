@@ -24,6 +24,7 @@ export const ACTIVITY_INTEREST_OPTIONS = [
   { value: "POSITIVE", label: "Positive" },
 ] as const;
 export const ACTIVITY_INTEREST_VALUES = ACTIVITY_INTEREST_OPTIONS.map(({ value }) => value);
+export const SUCCESSFUL_ACTIVITY_RESPONSE_VALUES = ["PICKED_UP", "REPLIED"] as const;
 export const ACTIVITY_INTEREST_LABELS = Object.fromEntries(
   ACTIVITY_INTEREST_OPTIONS.map(({ value, label }) => [value, label]),
 ) as Record<(typeof ACTIVITY_INTEREST_OPTIONS)[number]["value"], string>;
@@ -50,5 +51,5 @@ export function getActivityResponseOptions(action: string) {
 }
 
 export function isSuccessfulActivityResponse(response: string) {
-  return response === "PICKED_UP" || response === "REPLIED";
+  return SUCCESSFUL_ACTIVITY_RESPONSE_VALUES.includes(response as (typeof SUCCESSFUL_ACTIVITY_RESPONSE_VALUES)[number]);
 }

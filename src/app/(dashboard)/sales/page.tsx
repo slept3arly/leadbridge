@@ -2,7 +2,6 @@ import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { Navbar } from "@/components/shared/navbar";
 import { SignOutButton } from "@/components/shared/sign-out-button";
-import { FollowUpDropdown } from "@/components/sales/follow-up-dropdown";
 import { requireSession } from "@/lib/session";
 import { can, Permission } from "@/lib/permissions";
 import { dashboardService } from "@/services/dashboard.service";
@@ -12,7 +11,7 @@ import { TAG } from "@/lib/cache-tags";
 const getDashboardData = cache((userId: string) =>
   unstable_cache(
     async () => dashboardService.sales(userId),
-    [`dashboard-sales-v2-${userId}`],
+    [`dashboard-sales-v5-${userId}`],
     { tags: [TAG.DASHBOARD(userId), TAG.ATTENTION(userId)] },
   )(),
 );
@@ -38,7 +37,7 @@ export default async function SalesDashboardPage() {
 
   return (
     <>
-      <Navbar title={dashboardTitle} followUpDropdown={<FollowUpDropdown />} actions={<SignOutButton />} showResync />
+      <Navbar title={dashboardTitle} actions={<SignOutButton />} showResync />
       <SalesDashboardClient data={{ ...data, canExport }} />
     </>
   );

@@ -14,6 +14,7 @@ import { formatDate } from "@/lib/utils";
 import { createLeadTableDateBoundary } from "@/lib/lead-date-boundary";
 import { getContextualExportParamsFromState } from "@/lib/export/ui";
 import { ACTIVITY_ACTION_OPTIONS, ACTIVITY_INTEREST_OPTIONS, ACTIVITY_RESPONSE_OPTIONS } from "@/lib/activity-options";
+import { ACTIVITY_TREE_FLOW_LABELS, type ActivityTreeFlow } from "@/lib/activity-tree";
 import {
   LEAD_STATUSES,
   LEAD_PRIORITIES,
@@ -201,6 +202,10 @@ export function SalesTableControls({
     if (query.filters.activityInterest) {
       const opt = ACTIVITY_INTEREST_OPTIONS.find((o) => o.value === query.filters.activityInterest);
       labels.push({ key: "activityInterest", label: `Interest: ${opt?.label ?? query.filters.activityInterest}` });
+    }
+    if (query.filters.activityFlow) {
+      const flowLabel = ACTIVITY_TREE_FLOW_LABELS[query.filters.activityFlow as ActivityTreeFlow] ?? query.filters.activityFlow;
+      labels.push({ key: "activityFlow", label: `Activity flow: ${flowLabel}` });
     }
     return labels;
   }, [query.filters, query.dateFrom, query.dateTo, leadSources, assignableUsers, adminMode, hydrated]);

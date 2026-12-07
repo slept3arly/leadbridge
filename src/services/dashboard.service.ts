@@ -1,9 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import { startOfTodayUTC, endOfTodayUTC } from "@/lib/utils";
 import { reportService } from "./report.service";
-import { attentionService } from "./attention.service";
 import { salesFollowUpLeadScope } from "@/services/follow-up-policy";
 import { LEAD_STATUSES } from "@/lib/lead-constants";
+import { todayActivityTreeCtes } from "@/lib/activity-tree-query";
 
 type ActivityMetricRow = {
   isTotal: boolean;
@@ -22,6 +22,20 @@ type SalesActivityMetricRow = {
   noResponse: bigint;
   positive: bigint;
   notInterested: bigint;
+};
+
+type SalesActivityTreeRow = {
+  leadStatus: string;
+  leadCount: bigint;
+  callCount: bigint;
+  whatsappCount: bigint;
+  respondedCount: bigint;
+  noResponseCount: bigint;
+  interestedCount: bigint;
+  notInterestedCount: bigint;
+  detailSharedCount: bigint;
+  positiveCount: bigint;
+  otherInterestCount: bigint;
 };
 
 export class DashboardService {
@@ -192,9 +206,8 @@ export class DashboardService {
   }
 
   async sales(userId: string) {
-    const now = new Date();
     const startOfToday = startOfTodayUTC();
-    const endOfToday = endOfTodayUTC();
+    const startOfTomorrow = new Date(startOfToday.getTime() + 24 * 60 * 60 * 1000);
     const endOfWeek = new Date(startOfToday);
     endOfWeek.setDate(endOfWeek.getDate() + (7 - endOfWeek.getUTCDay()));
     endOfWeek.setUTCHours(23, 59, 59, 999);
@@ -203,13 +216,13 @@ export class DashboardService {
     const [
       leadStats,
       priorityStats,
-      upcomingFollowUps,
       overdueFollowUpCount,
       todayFollowUpCount,
+      upcomingFollowUpCount,
+      upcomingFollowUps,
       weekFollowUpCount,
-      newLeadCount,
-      needsAttentionItems,
       activityMetrics,
+      activityTreeRows,
     ] = await Promise.all([
       prisma.lead.groupBy({
         by: ["status"],
@@ -220,6 +233,30 @@ export class DashboardService {
         by: ["priority"],
         where: leadWhere,
         _count: { id: true },
+      }),
+      prisma.followUp.count({
+        where: {
+          status: "PENDING",
+          dueDate: { not: null, lt: startOfToday },
+          OR: [{ assignedUserId: userId }, { createdById: userId }],
+          ...salesFollowUpLeadScope(userId),
+        },
+      }),
+      prisma.followUp.count({
+        where: {
+          status: "PENDING",
+          dueDate: { not: null, gte: startOfToday, lt: startOfTomorrow },
+          OR: [{ assignedUserId: userId }, { createdById: userId }],
+          ...salesFollowUpLeadScope(userId),
+        },
+      }),
+      prisma.followUp.count({
+        where: {
+          status: "PENDING",
+          dueDate: { not: null, gte: startOfTomorrow },
+          OR: [{ assignedUserId: userId }, { createdById: userId }],
+          ...salesFollowUpLeadScope(userId),
+        },
       }),
       prisma.followUp.findMany({
         where: {
@@ -235,22 +272,6 @@ export class DashboardService {
           lead: { select: { id: true, displayName: true, company: true, leadNumber: true, priority: true, category: true } },
         },
       }),
-      prisma.lead.count({
-        where: {
-          isDeleted: false,
-          isArchived: false,
-          assignedUserId: userId,
-          nextFollowUpAt: { not: null, lt: now },
-        },
-      }),
-      prisma.lead.count({
-        where: {
-          isDeleted: false,
-          isArchived: false,
-          assignedUserId: userId,
-          nextFollowUpAt: { not: null, gte: startOfToday, lte: endOfToday },
-        },
-      }),
       prisma.followUp.count({
         where: {
           status: "PENDING",
@@ -259,10 +280,6 @@ export class DashboardService {
           ...salesFollowUpLeadScope(userId),
         },
       }),
-      prisma.lead.count({
-        where: { ...leadWhere, notes: { none: {} }, followUps: { none: {} } },
-      }),
-      attentionService.getNeedsAttention(userId),
       prisma.$queryRaw<SalesActivityMetricRow[]>`
         SELECT
           COUNT(DISTINCT event."leadId") FILTER (WHERE entry."type" IN ('CALL', 'WHATSAPP')) AS "workedLeads",
@@ -284,9 +301,52 @@ export class DashboardService {
         WHERE lead."assignedUserId" = ${userId}
           AND event."occurredAt" >= ${startOfToday}
       `,
+      prisma.$queryRaw<SalesActivityTreeRow[]>`
+        ${todayActivityTreeCtes({ startOfToday, startOfTomorrow, assignedUserId: userId })},
+        root_counts AS (
+          SELECT
+            "leadStatus",
+            COUNT(*) AS "leadCount",
+            COUNT(*) FILTER (WHERE "responded") AS "respondedCount",
+            COUNT(*) FILTER (WHERE NOT "responded") AS "noResponseCount",
+            COUNT(*) FILTER (WHERE "responded" AND "interest" IS DISTINCT FROM 'NOT_INTERESTED') AS "interestedCount",
+            COUNT(*) FILTER (WHERE "responded" AND "interest" = 'NOT_INTERESTED') AS "notInterestedCount",
+            COUNT(*) FILTER (WHERE "responded" AND "interest" = 'DETAIL_SHARED') AS "detailSharedCount",
+            COUNT(*) FILTER (WHERE "responded" AND "interest" = 'POSITIVE') AS "positiveCount",
+            COUNT(*) FILTER (WHERE "responded" AND "interest" IS NULL) AS "otherInterestCount"
+          FROM lead_flow
+          GROUP BY "leadStatus"
+        ),
+        method_counts AS (
+          SELECT
+            "leadStatus",
+            COUNT(DISTINCT "leadId") FILTER (WHERE "action" = 'CALL') AS "callCount",
+            COUNT(DISTINCT "leadId") FILTER (WHERE "action" = 'WHATSAPP') AS "whatsappCount"
+          FROM contact_events
+          GROUP BY "leadStatus"
+        ),
+        statuses("leadStatus") AS (VALUES ('NEW'), ('OLD'))
+        SELECT
+          statuses."leadStatus" AS "leadStatus",
+          COALESCE(root_counts."leadCount", 0) AS "leadCount",
+          COALESCE(method_counts."callCount", 0) AS "callCount",
+          COALESCE(method_counts."whatsappCount", 0) AS "whatsappCount",
+          COALESCE(root_counts."respondedCount", 0) AS "respondedCount",
+          COALESCE(root_counts."noResponseCount", 0) AS "noResponseCount",
+          COALESCE(root_counts."interestedCount", 0) AS "interestedCount",
+          COALESCE(root_counts."notInterestedCount", 0) AS "notInterestedCount",
+          COALESCE(root_counts."detailSharedCount", 0) AS "detailSharedCount",
+          COALESCE(root_counts."positiveCount", 0) AS "positiveCount",
+          COALESCE(root_counts."otherInterestCount", 0) AS "otherInterestCount"
+        FROM statuses
+        LEFT JOIN root_counts ON root_counts."leadStatus" = statuses."leadStatus"
+        LEFT JOIN method_counts ON method_counts."leadStatus" = statuses."leadStatus"
+        ORDER BY statuses."leadStatus"
+      `,
     ]);
 
     const [activityMetricsRow] = activityMetrics;
+    const toCount = (value: bigint | undefined) => Number(value ?? BigInt(0));
     const workedLeads = Number(activityMetricsRow?.workedLeads ?? BigInt(0));
     const calls = Number(activityMetricsRow?.calls ?? BigInt(0));
     const whatsapp = Number(activityMetricsRow?.whatsapp ?? BigInt(0));
@@ -294,6 +354,23 @@ export class DashboardService {
     const noResponse = Number(activityMetricsRow?.noResponse ?? BigInt(0));
     const positive = Number(activityMetricsRow?.positive ?? BigInt(0));
     const notInterested = Number(activityMetricsRow?.notInterested ?? BigInt(0));
+    const activityTree = (["NEW", "OLD"] as const).map((status) => {
+      const row = activityTreeRows.find((item) => item.leadStatus === status);
+      return {
+        status,
+        leadCount: toCount(row?.leadCount),
+        callCount: toCount(row?.callCount),
+        whatsappCount: toCount(row?.whatsappCount),
+        respondedCount: toCount(row?.respondedCount),
+        noResponseCount: toCount(row?.noResponseCount),
+        interestedCount: toCount(row?.interestedCount),
+        notInterestedCount: toCount(row?.notInterestedCount),
+        detailSharedCount: toCount(row?.detailSharedCount),
+        positiveCount: toCount(row?.positiveCount),
+        otherInterestCount: toCount(row?.otherInterestCount),
+      };
+    });
+    const workedLeadsToday = activityTree.reduce((sum, branch) => sum + branch.leadCount, 0);
 
     const myLeadsTotal = leadStats.reduce((sum, s) => sum + s._count.id, 0);
     const myOpenLeads = leadStats
@@ -312,9 +389,8 @@ export class DashboardService {
       attention: {
         todayFollowUpCount,
         overdueFollowUpCount,
+        upcomingFollowUpCount,
         weekFollowUpCount,
-        newLeadCount,
-        needsAttentionCount: needsAttentionItems.length,
       },
       pipeline: leadStats.map((s) => ({ status: s.status, count: s._count.id })),
       priorities: priorityStats.map((s) => ({ priority: s.priority, count: s._count.id })),
@@ -339,6 +415,8 @@ export class DashboardService {
         positive,
         notInterested,
       },
+      activityTree,
+      workedLeadsToday,
     };
 
   }

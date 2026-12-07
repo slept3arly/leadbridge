@@ -12,6 +12,8 @@ import { can, Permission } from "@/lib/permissions";
 import type { ExecutionFence } from "@/services/execution-fence";
 import { assertExecutionFence } from "@/services/execution-fence";
 import { followUpService } from "@/services/follow-up.service";
+import { ACTIVITY_TREE_FLOWS, type ActivityTreeFlow } from "@/lib/activity-tree";
+import { todayActivityTreeCtes } from "@/lib/activity-tree-query";
 
 export type LeadInput = z.infer<typeof leadSchema>;
 type InitialActivityInput = z.infer<typeof interactionActivitySchema>;
@@ -208,12 +210,46 @@ export class LeadService {
       : {};
 
     const activityDateVal = query.filters.activityDate?.[0];
+    const activityFlowValues = query.filters.activityFlow ?? [];
+    if (activityFlowValues.length > 1 || activityFlowValues.some((value) => !ACTIVITY_TREE_FLOWS.includes(value as ActivityTreeFlow))) {
+      throw new ServiceError("Activity flow filter is invalid.", 400);
+    }
+    const activityFlow = activityFlowValues[0] as ActivityTreeFlow | undefined;
+    let activityFlowLeadIds: string[] | undefined;
+    if (activityFlow) {
+      const startOfToday = startOfTodayUTC();
+      const startOfTomorrow = new Date(startOfToday.getTime() + 24 * 60 * 60 * 1000);
+      const activityFlowRows = await prisma.$queryRaw<{ leadId: string }[]>`
+        ${todayActivityTreeCtes({
+          startOfToday,
+          startOfTomorrow,
+          ...(actor?.role === "SALES" ? { assignedUserId: actor.id } : {}),
+        })}
+        SELECT "leadId"
+        FROM lead_flow
+        WHERE CASE ${activityFlow}
+          WHEN 'worked' THEN true
+          WHEN 'call' THEN "called"
+          WHEN 'whatsapp' THEN "whatsApped"
+          WHEN 'responded' THEN "responded"
+          WHEN 'no-response' THEN NOT "responded"
+          WHEN 'interested' THEN "responded" AND "interest" IS DISTINCT FROM 'NOT_INTERESTED'
+          WHEN 'not-interested' THEN "responded" AND "interest" = 'NOT_INTERESTED'
+          WHEN 'detail-shared' THEN "responded" AND "interest" = 'DETAIL_SHARED'
+          WHEN 'positive' THEN "responded" AND "interest" = 'POSITIVE'
+          WHEN 'others' THEN "responded" AND "interest" IS NULL
+          ELSE false
+        END
+      `;
+      activityFlowLeadIds = activityFlowRows.map(({ leadId }) => leadId);
+    }
 
     const activityFilterActive = Boolean(
       activityDateVal ||
       query.filters.activityAction?.length ||
       query.filters.activityResponse?.length ||
-      query.filters.activityInterest?.length,
+      query.filters.activityInterest?.length ||
+      activityFlow,
     );
 
     const activityDateWhere = (() => {
@@ -241,6 +277,7 @@ export class LeadService {
       ? {
           activityEvents: {
             some: {
+              type: "INTERACTION" as const,
               ...(activityDateWhere ? { occurredAt: activityDateWhere } : {}),
               entries: {
                 some: {
@@ -267,6 +304,7 @@ export class LeadService {
       ...(query.filters.priority?.length ? { priority: { in: query.filters.priority as LeadPriority[] } } : {}),
       ...(query.filters.category?.length ? { category: { in: query.filters.category as LeadCategory[] } } : {}),
       ...(query.filters.source?.length ? { sourceId: { in: query.filters.source } } : {}),
+      ...(activityFlowLeadIds ? { id: { in: activityFlowLeadIds } } : {}),
       ...assignedUserFilter,
       ...followUpFilter,
       ...districtFilter,
