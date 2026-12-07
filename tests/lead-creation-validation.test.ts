@@ -83,10 +83,13 @@ test("new Reason values preserve the conditional NOT_INTERESTED rule and canonic
 test("new Interest values and Call cut/Hold are accepted without changing Not Interested reason rules", () => {
   assert.equal(ACTIVITY_INTEREST_OPTIONS.find(({ value }) => value === "NOT_INTERESTED")?.label, "Not interested");
   assert.equal(ACTIVITY_INTEREST_OPTIONS.some(({ value }) => (value as string) === "INTERESTED"), false);
-  for (const interest of ["DETAIL_SHARED", "POSITIVE"]) {
+  for (const interest of ["DETAIL_SHARED", "POSITIVE", "ORDERED"] as const) {
     assert.ok(ACTIVITY_INTEREST_OPTIONS.some((option) => option.value === interest));
     assert.equal(interactionActivitySchema.safeParse({ ...validActivity, interest }).success, true);
+    assert.equal(leadProgressRequestSchema.safeParse({ ...validActivity, interest }).success, true);
+    assert.equal(manualLead({ name: "Ordered outcome", phone: "1234567890", initialActivity: { ...validActivity, interest } }).success, true);
   }
+  assert.equal(interactionActivitySchema.safeParse({ ...validActivity, response: "NOT_PICKED_UP", interest: "ORDERED" }).success, false);
   assert.equal(interactionActivitySchema.safeParse({ ...validActivity, interest: "INTERESTED" }).success, false);
   assert.equal(activityReasonSchema.safeParse("CALL_CUT_HOLD").success, true);
   assert.equal(getActivityReasonLabel("CALL_CUT_HOLD"), "Call cut/Hold");

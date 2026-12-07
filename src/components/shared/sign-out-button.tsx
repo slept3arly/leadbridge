@@ -6,7 +6,7 @@ import { LogOut } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 
-export function SignOutButton() {
+export function SignOutButton({ showLabel = false }: { showLabel?: boolean }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
 
@@ -23,12 +23,13 @@ export function SignOutButton() {
           },
         });
       }}
-      aria-label="Sign out"
-      title="Sign out"
+      aria-label={showLabel ? "Logout" : "Sign out"}
+      title={showLabel ? "Logout" : "Sign out"}
       isLoading={pending}
-      className="h-9 w-9 p-1.5"
+      className={showLabel ? "h-9 rounded-xl px-3" : "h-9 w-9 p-1.5"}
     >
       <LogOut size={16} aria-hidden="true" />
+      {showLabel && "Logout"}
     </Button>
   );
 }

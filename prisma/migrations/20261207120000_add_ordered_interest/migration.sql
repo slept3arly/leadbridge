@@ -1,0 +1,1 @@
+ALTER TYPE "InterestType" ADD VALUE 'ORDERED';

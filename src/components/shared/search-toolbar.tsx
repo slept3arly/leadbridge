@@ -3,17 +3,20 @@
 import { useId } from "react";
 import { Input } from "@/components/ui/input";
 import { Search } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export function SearchToolbar({
   value,
   onChange,
   ariaLabel = "Search",
   placeholder = "Search by name, company, email, phone, or lead number",
+  inputClassName,
 }: {
   value: string;
   onChange: (value: string) => void;
   ariaLabel?: string;
   placeholder?: string;
+  inputClassName?: string;
 }) {
   const inputId = useId();
 
@@ -26,7 +29,7 @@ export function SearchToolbar({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className="w-full pl-10 py-1.5"
+        className={cn("w-full pl-10 py-1.5", inputClassName)}
       />
     </div>
   );

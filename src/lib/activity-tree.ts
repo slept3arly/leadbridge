@@ -8,7 +8,7 @@ export const ACTIVITY_TREE_FLOWS = [
   "not-interested",
   "detail-shared",
   "positive",
-  "others",
+  "ordered",
 ] as const;
 
 export type ActivityTreeFlow = (typeof ACTIVITY_TREE_FLOWS)[number];
@@ -23,7 +23,7 @@ export const ACTIVITY_TREE_FLOW_LABELS: Record<ActivityTreeFlow, string> = {
   "not-interested": "Not Interested",
   "detail-shared": "Detail Shared",
   positive: "Positive",
-  others: "Others",
+  ordered: "Ordered",
 };
 
 export function buildActivityTreeHref({

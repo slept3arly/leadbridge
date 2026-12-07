@@ -50,7 +50,7 @@ export function LoadingOverlay({
 // 4. PageLoader: Full page height center loader
 export function PageLoader({ label = "Loading page..." }: { label?: string }) {
   return (
-    <div className="flex min-h-[50vh] w-full flex-col items-center justify-center p-6">
+    <div className="flex min-h-[115vh] w-full flex-col items-center justify-center p-6">
       <LoadingSpinner className="h-10 w-10 text-[var(--color-brand)]" />
       {label && (
         <p className="mt-3 text-sm font-medium text-[var(--color-muted)] animate-pulse">

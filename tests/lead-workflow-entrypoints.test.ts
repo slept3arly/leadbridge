@@ -31,7 +31,8 @@ test("Lead Details and Tasks use the shared Log Activity component", () => {
   assert.match(myLeads, /hideFollowUpActions/);
   assert.match(myLeads, /Archive/);
   assert.match(myLeads, /Delete \$\{getLeadDisplayName\(lead\.name\)\}/);
-  assert.match(myLeads, /View details for \$\{getLeadDisplayName\(lead\.name\)\}/);
+  assert.doesNotMatch(myLeads, /View details for \$\{getLeadDisplayName\(lead\.name\)\}/);
+  assert.match(myLeads, /onRowClick=\{\(row\) => setDetailLeadId\(row\.id\)\}/);
 
   const taskTable = readFileSync(join(process.cwd(), consumers[1]!), "utf8");
   assert.match(taskTable, /initialFollowUpId=\{progressTarget\.id\}/);

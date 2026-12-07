@@ -29,7 +29,7 @@ test("unified sales dashboard activity counts unique leads across methods and fl
     leadIds.push(lead.id);
     return lead.id;
   };
-  const addInteraction = (leadId: string, occurredAt: Date, action: "CALL" | "WHATSAPP", response: "PICKED_UP" | "NOT_PICKED_UP" | "SWITCHED_OFF" | "INVALID_NUMBER" | "REPLIED" | "NOT_REPLIED" | "NO_RESPONSE", interest: "DETAIL_SHARED" | "POSITIVE" | "NOT_INTERESTED" | null) =>
+  const addInteraction = (leadId: string, occurredAt: Date, action: "CALL" | "WHATSAPP", response: "PICKED_UP" | "NOT_PICKED_UP" | "SWITCHED_OFF" | "INVALID_NUMBER" | "REPLIED" | "NOT_REPLIED" | "NO_RESPONSE", interest: "DETAIL_SHARED" | "POSITIVE" | "ORDERED" | "NOT_INTERESTED" | null) =>
     prisma.activityEvent.create({
       data: {
         leadId,
@@ -48,6 +48,7 @@ test("unified sales dashboard activity counts unique leads across methods and fl
     const newLeadB = await addLead("Tree New B", salesId, "NEW");
     const newLeadC = await addLead("Tree New C", salesId, "NEW");
     const newLeadD = await addLead("Tree New D", salesId, "NEW");
+    const newLeadE = await addLead("Tree New E", salesId, "NEW");
     const oldLead = await addLead("Tree Old", salesId, "OLD");
     const otherOwnerLead = await addLead("Tree Other Owner", otherSalesId, "NEW");
     const otherStatusLead = await addLead("Tree Other Status", salesId, "CONVERTED");
@@ -61,13 +62,16 @@ test("unified sales dashboard activity counts unique leads across methods and fl
       addInteraction(newLeadA, new Date(start.getTime() + 1), "CALL", "PICKED_UP", "POSITIVE"),
       addInteraction(newLeadA, new Date(start.getTime() + 2), "CALL", "NOT_PICKED_UP", null),
       addInteraction(newLeadA, end, "WHATSAPP", "REPLIED", "DETAIL_SHARED"),
-      // Exact UTC midnight is included; unclassified successful interest is shown under Others.
+      // Exact UTC midnight is included; historical unclassified outcomes remain parent-only.
       addInteraction(newLeadB, yesterday, "CALL", "NOT_PICKED_UP", null),
       addInteraction(newLeadB, start, "CALL", "PICKED_UP", null),
       // Tomorrow's interaction must not replace today's result.
       addInteraction(newLeadB, tomorrow, "CALL", "NOT_PICKED_UP", null),
       addInteraction(newLeadC, end, "CALL", "PICKED_UP", "POSITIVE"),
       addInteraction(newLeadD, start, "CALL", "SWITCHED_OFF", null),
+      // A lead with both methods remains one Ordered outcome in the unified tree.
+      addInteraction(newLeadE, start, "CALL", "PICKED_UP", "ORDERED"),
+      addInteraction(newLeadE, new Date(start.getTime() + 4), "WHATSAPP", "REPLIED", "ORDERED"),
       addInteraction(oldLead, start, "CALL", "INVALID_NUMBER", null),
       addInteraction(oldLead, new Date(start.getTime() + 3), "CALL", "PICKED_UP", "NOT_INTERESTED"),
       addInteraction(oldLead, end, "WHATSAPP", "NO_RESPONSE", null),
@@ -87,35 +91,36 @@ test("unified sales dashboard activity counts unique leads across methods and fl
 
     const dashboard = await dashboardService.sales(salesId);
     const branch = (status: "NEW" | "OLD") => dashboard.activityTree.find((item) => item.status === status)!;
-    assert.equal(dashboard.workedLeadsToday, 5);
-    assert.equal(branch("NEW").leadCount, 4);
+    assert.equal(dashboard.workedLeadsToday, 6);
+    assert.equal(branch("NEW").leadCount, 5);
     assert.equal(branch("OLD").leadCount, 1);
     assert.deepEqual(branch("NEW"), {
-      status: "NEW", leadCount: 4, callCount: 4, whatsappCount: 1,
-      respondedCount: 3, noResponseCount: 1, interestedCount: 3,
-      notInterestedCount: 0, detailSharedCount: 1, positiveCount: 1, otherInterestCount: 1,
+      status: "NEW", leadCount: 5, callCount: 5, whatsappCount: 2,
+      respondedCount: 4, noResponseCount: 1, interestedCount: 4,
+      notInterestedCount: 0, detailSharedCount: 1, positiveCount: 1, orderedCount: 1,
     });
     assert.deepEqual(branch("OLD"), {
       status: "OLD", leadCount: 1, callCount: 1, whatsappCount: 1,
       respondedCount: 1, noResponseCount: 0, interestedCount: 0,
-      notInterestedCount: 1, detailSharedCount: 0, positiveCount: 0, otherInterestCount: 0,
+      notInterestedCount: 1, detailSharedCount: 0, positiveCount: 0, orderedCount: 0,
     });
 
     const listIds = async (filter: string) => {
       const result = await leadService.listPage(parseListQuery(new URLSearchParams(filter)), { id: salesId, role: "SALES" });
       return result.data.map(({ id }) => id).sort();
     };
-    const newLeadIds = [newLeadA, newLeadB, newLeadC, newLeadD].sort();
+    const newLeadIds = [newLeadA, newLeadB, newLeadC, newLeadD, newLeadE].sort();
     assert.deepEqual(await listIds("filter.activityDate=today&filter.activityFlow=worked"), [...newLeadIds, oldLead].sort());
     assert.deepEqual(await listIds("filter.activityDate=today&filter.status=NEW&filter.activityFlow=worked"), newLeadIds);
     assert.deepEqual(await listIds("filter.activityDate=today&filter.status=NEW&filter.activityAction=CALL&filter.activityFlow=call"), newLeadIds);
     assert.deepEqual(await listIds("filter.activityDate=today&filter.status=NEW&filter.activityAction=WHATSAPP&filter.activityFlow=whatsapp"), [newLeadA]);
     assert.deepEqual(await listIds("filter.activityDate=today&filter.status=NEW&filter.activityFlow=responded"), [newLeadA, newLeadB, newLeadC].sort());
     assert.deepEqual(await listIds("filter.activityDate=today&filter.status=NEW&filter.activityFlow=no-response"), [newLeadD]);
-    assert.deepEqual(await listIds("filter.activityDate=today&filter.status=NEW&filter.activityFlow=interested"), [newLeadA, newLeadB, newLeadC].sort());
+    assert.deepEqual(await listIds("filter.activityDate=today&filter.status=NEW&filter.activityFlow=interested"), [newLeadA, newLeadB, newLeadC, newLeadE].sort());
     assert.deepEqual(await listIds("filter.activityDate=today&filter.status=NEW&filter.activityFlow=detail-shared"), [newLeadA]);
     assert.deepEqual(await listIds("filter.activityDate=today&filter.status=NEW&filter.activityFlow=positive"), [newLeadC]);
-    assert.deepEqual(await listIds("filter.activityDate=today&filter.status=NEW&filter.activityFlow=others"), [newLeadB]);
+    assert.deepEqual(await listIds("filter.activityDate=today&filter.status=NEW&filter.activityFlow=ordered"), [newLeadE]);
+    assert.deepEqual(await listIds("filter.activityDate=today&filter.status=NEW&filter.activityFlow=ordered&filter.activityAction=WHATSAPP"), [newLeadE]);
     assert.deepEqual(await listIds("filter.activityDate=today&filter.status=OLD&filter.activityFlow=not-interested"), [oldLead]);
   } finally {
     if (leadIds.length) await prisma.lead.deleteMany({ where: { id: { in: leadIds } } });

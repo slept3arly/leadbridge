@@ -58,7 +58,7 @@ Observed in the current Sales UI:
 2. **Density** — CRM-appropriate density. Tables show multiple data points per row.
 3. **Consistency** — Same component for same job everywhere.
 4. **Accessibility** — Focus-visible rings, aria-labels, role attributes, keyboard Escape.
-5. **Responsiveness** — Mobile-first with bottom navigation. max-w-7xl container.
+5. **Responsiveness** — Mobile-first with bottom navigation and a wide, centered CRM container.
 6. **Reuse** — Shared components in src/components/ui/ and src/components/shared/.
 7. **Predictable interactions** — Loading spinners, toast notifications, confirm dialogs.
 
@@ -179,7 +179,7 @@ Observed in the current Sales UI:
 
 | Context | Value |
 |---------|-------|
-| Max container width | `max-w-7xl` (80rem / 1280px) |
+| Max container width | `w-full max-w-[1600px]` (wide desktop CRM layout) |
 | Page padding (mobile) | `p-4 pb-24` |
 | Page padding (desktop) | `md:p-6 md:pb-24` |
 | Main content spacing | `space-y-6` |
@@ -350,7 +350,7 @@ Observed in the current Sales UI:
 ### Page Container
 
 Every page lives inside `AppShell` which provides:
-- `max-w-7xl` centered container
+- centered `w-full max-w-[1600px]` content container
 - `p-4 pb-24` mobile padding, `md:p-6 md:pb-24` desktop
 - `space-y-6` between children
 - BottomNavigation fixed at bottom
@@ -361,6 +361,7 @@ Every page starts with `<Navbar>`:
 - Glass-morphism bar: `bg-white/85 backdrop-blur rounded-2xl border border-white/60 p-5`
 - Contains: "LeadBridge" uppercase label, page title (`text-2xl font-semibold`), optional subtitle, action buttons
 - Responsive: stacks on mobile (`flex-col`), row on desktop (`md:flex-row`)
+- My Leads uses the centered wordmark header variant with the salesperson subtitle, a labeled Refresh Page action, and labeled Logout action. Its Back control sits in the toolbar below the header.
 
 ### Section Hierarchy
 
@@ -379,6 +380,10 @@ Actions go in the `actions` prop of Navbar, rendered on the right side:
 - `ExportButton` (when permitted)
 - `ResyncButton` (when `showResync`)
 - Custom dropdowns (e.g., `FollowUpDropdown`)
+
+### My Leads page layout
+
+`/sales/my-leads` uses four tiers: the Navbar with Refresh Page and Logout actions; a search toolbar with standalone Back, Create Lead, and Filters; an inline control bar with All/Overdue/Today/Upcoming, active filter chips, and compact pagination; then the horizontally scrollable lead table. Lead export remains available from the authorized Exports navigation. The compact table displays row number, lead details, status/priority, source, latest activity, next follow-up, and actions. `SalesTableControls` keeps its existing default layout for Admin Leads; the Sales toolbar arrangement is opt-in through its `salesLayout` prop. `DataTable` continues to own loading skeletons and the dashed empty state.
 
 ---
 
@@ -538,6 +543,8 @@ All defined in `src/components/ui/badge.tsx` tones map and `src/lib/lead-constan
 | Skeleton table | `SkeletonTable` | Table placeholder |
 | Skeleton list | `SkeletonList` | List placeholder |
 
+My Leads uses `MyLeadsSkeleton` for its full-page route fallback and for table-only client refetches through the optional `DataTable.loadingFallback` prop. The full-page and table variants maintain a tall loading surface and use 15 seven-column row placeholders. Other `DataTable` callers, including Admin Leads, keep the default `SkeletonTable` unless they provide a fallback.
+
 ### Empty States
 
 | Type | Component | Visual |
@@ -575,7 +582,7 @@ All defined in `src/components/ui/badge.tsx` tones map and `src/lib/lead-constan
 |----------|----------|
 | Mobile (< 768px) | Bottom nav shows 3 items. Page padding p-4. Grid cols-2. |
 | Desktop (>= 768px) | Bottom nav shows 5 items. Page padding md:p-6. Grid cols-3/4/5. |
-| Container | Always max-w-7xl centered |
+| Container | `w-full max-w-[1600px]` centered with responsive page gutters |
 
 ### Grid Patterns
 

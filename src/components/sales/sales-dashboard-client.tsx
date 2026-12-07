@@ -34,7 +34,7 @@ interface ActivityTreeBranch {
   notInterestedCount: number;
   detailSharedCount: number;
   positiveCount: number;
-  otherInterestCount: number;
+  orderedCount: number;
 }
 
 function ActivityNode({
@@ -45,7 +45,7 @@ function ActivityNode({
 }: {
   label: string;
   count: number;
-  kind: "root" | "oldBranch" | "newBranch" | "method" | "responded" | "noResponse" | "interested" | "notInterested" | "detail" | "positive" | "other";
+  kind: "root" | "oldBranch" | "newBranch" | "method" | "responded" | "noResponse" | "interested" | "notInterested" | "detail" | "positive" | "ordered";
   href: string;
 }) {
   const styles = {
@@ -59,7 +59,7 @@ function ActivityNode({
     notInterested: "min-h-10 rounded-xl border border-dashed border-rose-200 bg-rose-50/60 px-3.5 py-2 text-rose-900",
     detail: "min-h-9 rounded-xl border border-indigo-200 bg-indigo-50/60 px-3 py-2 text-indigo-950",
     positive: "min-h-9 rounded-xl border border-emerald-300 bg-emerald-50/70 px-3 py-2 text-emerald-950",
-    other: "min-h-9 rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2 text-amber-950",
+    ordered: "min-h-9 rounded-xl border border-violet-300 bg-violet-50/70 px-3 py-2 text-violet-950",
   };
   const labelStyles = {
     root: "text-xs font-semibold text-white",
@@ -72,7 +72,7 @@ function ActivityNode({
     notInterested: "text-xs font-medium text-rose-900",
     detail: "text-xs font-medium text-indigo-950",
     positive: "text-xs font-medium text-emerald-950",
-    other: "text-xs font-medium text-amber-950",
+    ordered: "text-xs font-medium text-violet-950",
   };
   const countStyles = {
     root: "text-sm font-bold",
@@ -85,7 +85,7 @@ function ActivityNode({
     notInterested: "text-base font-bold",
     detail: "text-sm font-bold",
     positive: "text-sm font-bold",
-    other: "text-sm font-bold",
+    ordered: "text-sm font-bold",
   };
   const countColorStyles = {
     root: "text-white",
@@ -98,7 +98,7 @@ function ActivityNode({
     notInterested: "text-[var(--color-danger)]",
     detail: "text-indigo-950",
     positive: "text-emerald-950",
-    other: "text-amber-950",
+    ordered: "text-violet-950",
   };
 
   return (
@@ -163,7 +163,7 @@ function ActivityBranch({ branch }: { branch: ActivityTreeBranch }) {
       <div className="grid min-w-0 grid-cols-3">
         <div className="px-1"><ActivityNode label={getActivityInterestLabel("DETAIL_SHARED")} count={branch.detailSharedCount} kind="detail" href={flowHref("detail-shared")} /></div>
         <div className="px-1"><ActivityNode label={getActivityInterestLabel("POSITIVE")} count={branch.positiveCount} kind="positive" href={flowHref("positive")} /></div>
-        <div className="px-1"><ActivityNode label="Others" count={branch.otherInterestCount} kind="other" href={flowHref("others")} /></div>
+        <div className="px-1"><ActivityNode label={getActivityInterestLabel("ORDERED")} count={branch.orderedCount} kind="ordered" href={flowHref("ordered")} /></div>
       </div>
     </section>
   );

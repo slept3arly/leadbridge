@@ -89,6 +89,7 @@ test("central label catalogs cover every workflow enum value without changing st
   assert.equal(ACTIVITY_INTEREST_OPTIONS.find(({ value }) => value === "NOT_INTERESTED")?.label, "Not interested");
   assert.equal(ACTIVITY_INTEREST_OPTIONS.find(({ value }) => value === "DETAIL_SHARED")?.label, "Detail shared");
   assert.equal(ACTIVITY_INTEREST_OPTIONS.find(({ value }) => value === "POSITIVE")?.label, "Positive");
+  assert.equal(ACTIVITY_INTEREST_OPTIONS.find(({ value }) => value === "ORDERED")?.label, "Ordered");
   assert.equal(ACTIVITY_REASON_OPTIONS.find(({ value }) => value === "CALL_CUT_HOLD")?.label, "Call cut/Hold");
   assert.equal(FOLLOW_UP_STATUSES.find(({ value }) => value === "PENDING")?.label, "To do");
   assert.deepEqual(getActivityResponseOptions("CALL").map(({ value }) => value), ["PICKED_UP", "NOT_PICKED_UP", "INVALID_NUMBER", "SWITCHED_OFF"]);
@@ -134,6 +135,12 @@ test("retiring INTERESTED maps stored activity values to POSITIVE before droppin
   assert.match(migration, /WHEN 'INTERESTED' THEN 'POSITIVE'/);
   assert.match(migration, /ELSE "interest"::text/);
   assert.match(migration, /DROP TYPE "InterestType_old"/);
+});
+
+test("ORDERED is added as an additive enum migration", () => {
+  const migration = readFileSync("prisma/migrations/20261207120000_add_ordered_interest/migration.sql", "utf8");
+  assert.match(migration, /ALTER TYPE "InterestType" ADD VALUE 'ORDERED';/);
+  assert.equal(enumValues("InterestType").includes("ORDERED"), true);
 });
 
 test("interaction contract requires compatible responses and conditional interest", () => {

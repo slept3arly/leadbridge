@@ -68,6 +68,7 @@ enum InterestType {
   NOT_INTERESTED
   DETAIL_SHARED
   POSITIVE
+  ORDERED
 }
 
 enum ActivityReason {

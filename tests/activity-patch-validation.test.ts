@@ -65,13 +65,18 @@ test("activity PATCH accepts a valid interest update and skips outcome validatio
 });
 
 test("activity PATCH accepts the added Interest classifications while keeping Not Interested reasons conditional", () => {
-  for (const interest of ["DETAIL_SHARED", "POSITIVE"] as const) {
+  for (const interest of ["DETAIL_SHARED", "POSITIVE", "ORDERED"] as const) {
     const valid = validateActivityOutcomePatch(
       { action: "CALL", response: "PICKED_UP", interest: "POSITIVE" },
       { interest },
     );
     assert.equal(valid?.success, true, `${interest} is accepted`);
   }
+  const orderedOnNoResponse = validateActivityOutcomePatch(
+    { action: "CALL", response: "NOT_PICKED_UP", interest: null },
+    { interest: "ORDERED" },
+  );
+  assert.equal(orderedOnNoResponse?.success, false);
   const notInterestedWithoutReason = validateActivityOutcomePatch(
     { action: "CALL", response: "PICKED_UP", interest: "POSITIVE" },
     { interest: "NOT_INTERESTED" },

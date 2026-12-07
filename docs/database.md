@@ -42,7 +42,7 @@ The runtime uses Prisma's `@prisma/adapter-pg` driver adapter and the Node Postg
 | `FollowUpPriority` | `LOW`, `MEDIUM`, `HIGH`, `URGENT`, `COLD` |
 | `ActionType` | `CALL`, `WHATSAPP` |
 | `ResponseType` | `PICKED_UP`, `NO_RESPONSE` (legacy), `INVALID_NUMBER`, `REPLIED`, `NOT_PICKED_UP`, `SWITCHED_OFF`, `NOT_REPLIED` |
-| `InterestType` | `NOT_INTERESTED`, `DETAIL_SHARED`, `POSITIVE` |
+| `InterestType` | `NOT_INTERESTED`, `DETAIL_SHARED`, `POSITIVE`, `ORDERED` |
 | `ActivityReason` | Existing reason values plus `COSMETIC_PRODUCTS_AND_TREATMENTS`, `TRADITIONAL_CLASSICAL_HEALTHCARE_PRODUCTS`, `NUTRACEUTICALS_AND_DIETARY_SUPPLEMENTS`, and `CALL_CUT_HOLD` |
 | `LeadCategory` | 17 values including `MEDICAL_REPRESENTATIVE`, `RETAILER`, `WHOLESALER`, etc. |
 | `ConnectorStatus` | `INACTIVE`, `ACTIVE`, `ERROR` |

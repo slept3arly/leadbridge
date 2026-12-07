@@ -15,5 +15,6 @@ test("activity tree links serialize exact My Leads filters and readable activity
   assert.equal(buildActivityTreeHref({ flow: "no-response" }), "/sales/my-leads?filter.activityDate=today&filter.activityFlow=no-response");
   assert.equal(ACTIVITY_TREE_FLOW_LABELS.call, "Call");
   assert.equal(ACTIVITY_TREE_FLOW_LABELS["detail-shared"], "Detail Shared");
-  assert.equal(ACTIVITY_TREE_FLOW_LABELS.others, "Others");
+  assert.equal(buildActivityTreeHref({ status: "NEW", flow: "ordered" }), "/sales/my-leads?filter.activityDate=today&filter.status=NEW&filter.activityFlow=ordered");
+  assert.equal(ACTIVITY_TREE_FLOW_LABELS.ordered, "Ordered");
 });

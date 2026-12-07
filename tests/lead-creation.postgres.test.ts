@@ -67,7 +67,7 @@ test("LeadService preserves import and legacy initial-activity creation behavior
       leadIds.push(result.lead.id);
       assert.equal((await prisma.lead.findUnique({ where: { id: result.lead.id }, select: { status: true } }))?.status, "REPEATED");
 
-      for (const interest of ["DETAIL_SHARED", "POSITIVE"] as const) {
+      for (const interest of ["DETAIL_SHARED", "POSITIVE", "ORDERED"] as const) {
         const event = await activityEventService.createEvent({
           leadId: result.lead.id,
           type: "INTERACTION",

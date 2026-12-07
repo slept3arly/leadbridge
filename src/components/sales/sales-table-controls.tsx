@@ -2,13 +2,13 @@
 
 import { useState, useEffect, useMemo, type TransitionStartFunction } from "react";
 import { SearchToolbar } from "@/components/shared/search-toolbar";
+import { ActiveFilters } from "@/components/shared/active-filters";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { FilterChip } from "@/components/ui/filter-chip";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { FilterPopover } from "@/components/ui/filter-popover";
 import { ExportButton } from "@/components/shared/export-button";
-import { Filter, X, RotateCcw } from "lucide-react";
+import { Filter, X } from "lucide-react";
 import { useTableQuery, type TableQueryState } from "@/hooks/use-table-query";
 import { formatDate } from "@/lib/utils";
 import { createLeadTableDateBoundary } from "@/lib/lead-date-boundary";
@@ -56,6 +56,8 @@ export function SalesTableControls({
   adminMode = false,
   showExportShortcut = false,
   actions,
+  leadingAction,
+  salesLayout = false,
   startTransition,
 }: {
   initial: Partial<TableQueryState>;
@@ -65,6 +67,8 @@ export function SalesTableControls({
   adminMode?: boolean;
   showExportShortcut?: boolean;
   actions?: React.ReactNode;
+  leadingAction?: React.ReactNode;
+  salesLayout?: boolean;
   startTransition?: TransitionStartFunction;
 }) {
   const query = useTableQuery(initial, 300, startTransition);
@@ -243,10 +247,12 @@ export function SalesTableControls({
 
   const activeFilterCount = activeFilterLabels.length;
   const filterTrigger = (
-    <button
+    <Button
       type="button"
+      variant="secondary"
+      size="md"
       aria-label={activeFilterCount > 0 ? `Filters, ${activeFilterCount} active` : "Filters"}
-      className="inline-flex items-center justify-center gap-2 rounded-md border border-[var(--color-border)] bg-white px-4 py-1.5 text-sm font-semibold text-[var(--color-ink)] transition hover:bg-slate-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2"
+      className="h-10 shrink-0 rounded-xl px-3 focus-visible:ring-[var(--color-brand)]"
     >
       <Filter size={16} />
       Filters
@@ -255,18 +261,82 @@ export function SalesTableControls({
           {activeFilterCount}
         </span>
       )}
-    </button>
+    </Button>
+  );
+
+  const quickFilterControl = adminMode ? (
+    <SegmentedControl
+      ariaLabel="Lead assignment"
+      options={[{ value: "", label: "All Leads" }, { value: "unassigned", label: "Unassigned" }]}
+      value={assignedQuickFilter}
+      onChange={(value) => {
+        const next = { ...query.filters };
+        if (value) next.assignedUserId = value;
+        else delete next.assignedUserId;
+        query.update({ filters: next, page: 1 });
+      }}
+    />
+  ) : (
+    <SegmentedControl
+      ariaLabel="Follow-up date"
+      options={FOLLOW_UP_OPTIONS.map((opt) => ({ value: opt.value, label: opt.label }))}
+      value={followUp}
+      onChange={handleFollowUpChange}
+    />
+  );
+  const activeFilters = activeFilterLabels.length > 0
+    ? <ActiveFilters filters={activeFilterLabels} onRemove={removeFilter} onReset={resetAll} />
+    : null;
+  const paginationControls = pagination && (
+    <div className="flex shrink-0 items-center gap-2.5">
+      <span className="whitespace-nowrap text-sm tabular-nums text-[var(--color-muted)]">
+        {pagination.total === 0 ? "Showing 0 / 0" : `Showing ${(pagination.page - 1) * pagination.pageSize + 1}\u2013${Math.min(pagination.page * pagination.pageSize, pagination.total)} / ${pagination.total}`}
+      </span>
+      {pagination.totalPages > 1 && (
+        <div className="flex items-center gap-1">
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={pagination.page <= 1}
+            onClick={() => query.update({ page: pagination.page - 1 })}
+            aria-label="Previous page"
+            className="h-8 w-8 rounded-lg p-1 focus-visible:ring-[var(--color-brand)]"
+          >
+            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+            </svg>
+          </Button>
+          <span className="min-w-[3.25rem] text-center text-sm tabular-nums text-[var(--color-muted)]">
+            {pagination.page} / {pagination.totalPages}
+          </span>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={pagination.page >= pagination.totalPages}
+            onClick={() => query.update({ page: pagination.page + 1 })}
+            aria-label="Next page"
+            className="h-8 w-8 rounded-lg p-1 focus-visible:ring-[var(--color-brand)]"
+          >
+            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+            </svg>
+          </Button>
+        </div>
+      )}
+    </div>
   );
 
   return (
     <div className="space-y-4">
       {/* Search + Filter row */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <div className={salesLayout ? "flex flex-col gap-2 lg:flex-row lg:items-center" : "flex flex-col gap-2 sm:flex-row sm:items-center"}>
+        {leadingAction}
         <div className="flex-1 min-w-0">
           <SearchToolbar
             value={query.search}
             ariaLabel="Search leads"
             onChange={(value) => query.update({ search: value })}
+            inputClassName={salesLayout ? "h-10 rounded-xl" : undefined}
           />
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
@@ -560,71 +630,23 @@ export function SalesTableControls({
       </div>
 
       {/* Quick-filter row: SegmentedControl + Active Filters + Pagination */}
-      <div className="space-y-2">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-3">
-          {adminMode && <SegmentedControl
-            ariaLabel="Lead assignment"
-            options={[{ value: "", label: "All Leads" }, { value: "unassigned", label: "Unassigned" }]}
-            value={assignedQuickFilter}
-            onChange={(value) => {
-              const next = { ...query.filters };
-              if (value) next.assignedUserId = value;
-              else delete next.assignedUserId;
-              query.update({ filters: next, page: 1 });
-            }}
-          />}
-          {!adminMode && <SegmentedControl
-            ariaLabel="Follow-up date"
-            options={FOLLOW_UP_OPTIONS.map((opt) => ({ value: opt.value, label: opt.label }))}
-            value={followUp}
-            onChange={handleFollowUpChange}
-          />}
-        </div>
-        {pagination && (
-          <div className="flex items-center gap-3">
-            <span className="text-sm text-[var(--color-muted)] whitespace-nowrap">
-              {pagination.total === 0 ? "Showing 0 of 0" : `Showing ${(pagination.page - 1) * pagination.pageSize + 1}\u2013${Math.min(pagination.page * pagination.pageSize, pagination.total)} of ${pagination.total}`}
-            </span>
-            {pagination.totalPages > 1 && (
-              <div className="flex items-center gap-1.5">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={pagination.page <= 1}
-                  onClick={() => query.update({ page: pagination.page - 1 })}
-                  aria-label="Previous page"
-                >
-                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-                  </svg>
-                </Button>
-                <span className="text-sm text-[var(--color-muted)] tabular-nums">
-                  {pagination.page} / {pagination.totalPages}
-                </span>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={pagination.page >= pagination.totalPages}
-                  onClick={() => query.update({ page: pagination.page + 1 })}
-                  aria-label="Next page"
-                >
-                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                  </svg>
-                </Button>
-              </div>
-            )}
+      {salesLayout ? (
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+            {quickFilterControl}
+            {activeFilters}
           </div>
-        )}
-      </div>
-      {activeFilterLabels.length > 0 && <div className="flex flex-wrap items-center gap-2">
-        {activeFilterLabels.map((filter) => <FilterChip key={filter.key} label={filter.label} onRemove={() => removeFilter(filter.key)} />)}
-        <Button variant="ghost" size="sm" onClick={resetAll} className="shrink-0">
-          <RotateCcw size={12} /> Reset
-        </Button>
-      </div>}
-      </div>
+          {paginationControls}
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-3">{quickFilterControl}</div>
+            {paginationControls}
+          </div>
+          {activeFilters}
+        </div>
+      )}
     </div>
   );
 }

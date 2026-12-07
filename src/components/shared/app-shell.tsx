@@ -16,7 +16,7 @@ export function AppShell({
   return (
     <NavigationProvider role={role} salesCanExportLeads={salesCanExportLeads}>
       <div className={`min-h-screen p-4 pb-24 md:p-6 md:pb-24 ${surfaceClassName}`}>
-        <div className="mx-auto max-w-7xl">
+        <div className="mx-auto w-full max-w-[1600px]">
           <main className="space-y-6">{children}</main>
         </div>
         <BottomNavigation />

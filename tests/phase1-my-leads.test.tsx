@@ -48,10 +48,14 @@ const React = require("react") as typeof import("react");
 const { act, cleanup, render, screen, waitFor } = require("@testing-library/react") as typeof import("@testing-library/react");
 const userEvent = require("@testing-library/user-event").default as typeof import("@testing-library/user-event").default;
 const { AppRouterContext } = require("next/dist/shared/lib/app-router-context.shared-runtime") as typeof import("next/dist/shared/lib/app-router-context.shared-runtime");
-const { SearchParamsContext } = require("next/dist/shared/lib/hooks-client-context.shared-runtime") as typeof import("next/dist/shared/lib/hooks-client-context.shared-runtime");
+const { SearchParamsContext, PathnameContext } = require("next/dist/shared/lib/hooks-client-context.shared-runtime") as typeof import("next/dist/shared/lib/hooks-client-context.shared-runtime");
 const { useTableQuery, parseTableQueryState, serializeTableQuery } = require("../src/hooks/use-table-query") as typeof import("../src/hooks/use-table-query");
 const { DataTable } = require("../src/components/shared/data-table") as typeof import("../src/components/shared/data-table");
+const { MyLeadsSkeleton } = require("../src/components/sales/my-leads-skeleton") as typeof import("../src/components/sales/my-leads-skeleton");
 const { SalesTableControls } = require("../src/components/sales/sales-table-controls") as typeof import("../src/components/sales/sales-table-controls");
+const { SalesMyLeadsPageContent } = require("../src/components/sales/sales-my-leads-page-content") as typeof import("../src/components/sales/sales-my-leads-page-content");
+const { Navbar } = require("../src/components/shared/navbar") as typeof import("../src/components/shared/navbar");
+const { SignOutButton } = require("../src/components/shared/sign-out-button") as typeof import("../src/components/shared/sign-out-button");
 const { GoToTopButton } = require("../src/components/sales/go-to-top-button") as typeof import("../src/components/sales/go-to-top-button");
 
 function RouterHarness({ children }: { children: React.ReactNode }) {
@@ -78,10 +82,13 @@ function RouterHarness({ children }: { children: React.ReactNode }) {
     };
   }, []);
   const searchParams = React.useMemo(() => new URL(href).searchParams, [href]);
+  const pathname = React.useMemo(() => new URL(href).pathname, [href]);
 
   return (
     <AppRouterContext.Provider value={router as never}>
-      <SearchParamsContext.Provider value={searchParams}>{children}</SearchParamsContext.Provider>
+      <PathnameContext.Provider value={pathname}>
+        <SearchParamsContext.Provider value={searchParams}>{children}</SearchParamsContext.Provider>
+      </PathnameContext.Provider>
     </AppRouterContext.Provider>
   );
 }
@@ -205,6 +212,7 @@ test("clickable table rows have a contextual name and keep nested action buttons
   );
 
   const row = screen.getByRole("row", { name: "Open details for Ada Example" });
+  assert.ok(screen.getByRole("table").className.includes("w-full"));
   row.focus();
   await user.keyboard("{Enter}");
   assert.equal(rowActivations, 1);
@@ -216,6 +224,39 @@ test("clickable table rows have a contextual name and keep nested action buttons
   assert.equal(actionActivations, 1);
   assert.equal(rowActivations, 2);
   cleanup();
+});
+
+test("MyLeadsSkeleton full-page and table-only variants match the seven-column table and two Action placeholders", () => {
+  for (const variant of ["full-page", "table-only"] as const) {
+    render(<MyLeadsSkeleton variant={variant} />);
+    if (variant === "full-page") {
+      assert.ok(screen.getByTestId("my-leads-skeleton-full-page").className.includes("min-h-[115vh]"));
+      assert.ok(screen.getByTestId("my-leads-skeleton-toolbar"));
+      assert.ok(screen.getByTestId("my-leads-skeleton-controls"));
+    }
+
+    const tableContainer = screen.getByTestId("my-leads-skeleton-table");
+    assert.ok(tableContainer.className.includes("min-h-[115vh]"));
+    assert.equal(screen.getAllByRole("columnheader").length, 7);
+    assert.equal(screen.getAllByTestId("my-leads-skeleton-row").length, 15);
+    const firstRow = tableContainer.querySelector("tbody tr");
+    assert.equal(firstRow?.querySelectorAll('[data-testid="my-leads-action-placeholder"]').length, 2);
+    cleanup();
+  }
+});
+
+test("DataTable uses a supplied loadingFallback and retains SkeletonTable by default", () => {
+  const columns = [{ key: "lead", header: "Lead", render: () => "Ada" }];
+  const custom = render(
+    <DataTable rows={[{ id: "lead-1" }]} columns={columns} isLoading loadingFallback={<MyLeadsSkeleton variant="table-only" />} />,
+  );
+  assert.ok(screen.getByTestId("my-leads-skeleton-table"));
+  custom.unmount();
+
+  const defaultLoading = render(<DataTable rows={[{ id: "lead-1" }]} columns={columns} isLoading />);
+  assert.equal(defaultLoading.container.querySelector('[role="table"]'), null);
+  assert.ok(defaultLoading.container.querySelector(".animate-pulse"));
+  defaultLoading.unmount();
 });
 
 test("My Leads controls expose names, Radix popover state, close labeling, and independent date bounds", async () => {
@@ -231,7 +272,9 @@ test("My Leads controls expose names, Radix popover state, close labeling, and i
     </RouterHarness>,
   );
 
-  assert.ok(screen.getByRole("textbox", { name: "Search leads" }));
+  const searchInput = screen.getByRole("textbox", { name: "Search leads" });
+  assert.ok(searchInput.className.includes("rounded-md"));
+  assert.equal(searchInput.className.includes("h-10"), false);
   const trigger = screen.getByRole("button", { name: "Filters" });
   await user.click(trigger);
   assert.equal(trigger.getAttribute("aria-expanded"), "true");
@@ -277,6 +320,114 @@ test("My Leads controls expose names, Radix popover state, close labeling, and i
 
   assert.equal(new URL(window.location.href).searchParams.get("leadId"), "lead-1");
   assert.equal(new URL(window.location.href).searchParams.get("custom"), "keep");
+  cleanup();
+});
+
+test("Sales My Leads controls group the toolbar, follow-up tabs, active filters, and pagination", async () => {
+  window.history.replaceState({}, "", "/sales/my-leads?filter.status=OLD&filter.activityDate=today&filter.activityFlow=no-response");
+  const user = userEvent.setup();
+  render(
+    <RouterHarness>
+      <SalesTableControls
+        initial={{ page: 1, pageSize: 25, sortDirection: "desc", filters: { status: "OLD", activityDate: "today", activityFlow: "no-response" } }}
+        pagination={{ page: 1, pageSize: 25, total: 45, totalPages: 2 }}
+        leadSources={[]}
+        salesLayout
+        leadingAction={<button type="button">Back</button>}
+        actions={<button type="button">Create Lead</button>}
+      />
+    </RouterHarness>,
+  );
+
+  assert.ok(screen.getByRole("button", { name: "Back" }));
+  const searchInput = screen.getByRole("textbox", { name: "Search leads" });
+  assert.ok(searchInput.className.includes("h-10"));
+  assert.ok(searchInput.className.includes("rounded-xl"));
+  assert.ok(screen.getByRole("button", { name: "Create Lead" }));
+  assert.ok(screen.getByRole("button", { name: "Filters, 3 active" }));
+  assert.ok(screen.getByRole("group", { name: "Follow-up date" }));
+  assert.ok(screen.getByRole("button", { name: "All" }));
+  assert.ok(screen.getByRole("button", { name: "Overdue" }));
+  assert.ok(screen.getByText("Showing 1–25 / 45"));
+  assert.ok(screen.getByRole("button", { name: "Next page" }));
+  const activityFlow = screen.getByText("Activity flow: No Response").closest("span");
+  assert.ok(activityFlow?.className.includes("bg-black"));
+  assert.ok(screen.getByRole("button", { name: "Reset" }));
+
+  await user.click(screen.getByRole("button", { name: "Upcoming" }));
+  await waitFor(() => assert.equal(new URL(window.location.href).searchParams.get("filter.followUp"), "upcoming"));
+  cleanup();
+});
+
+test("My Leads header centers the brand and keeps refresh and logout visible without an embedded back button", async () => {
+  window.history.replaceState({}, "", "/sales/my-leads");
+  render(
+    <RouterHarness>
+      <Navbar title="My Leads" subtitle="Parvinder Kaur" hideBack centerBrand showRefreshPage actions={<SignOutButton showLabel />} />
+    </RouterHarness>,
+  );
+
+  assert.ok(screen.getByRole("heading", { name: "My Leads" }));
+  assert.ok(screen.getByText("Parvinder Kaur"));
+  assert.ok(screen.getByText("LEADBRIDGE"));
+  assert.ok(screen.getByRole("button", { name: "Refresh Page" }));
+  assert.ok(screen.getByRole("button", { name: "Logout" }));
+  assert.equal(screen.queryByRole("button", { name: "Export leads" }), null);
+  assert.equal(screen.queryByRole("button", { name: "Go back" }), null);
+  cleanup();
+});
+
+test("My Leads table renders the requested columns and permission-gates archive/delete confirmation actions", async () => {
+  window.history.replaceState({}, "", "/sales/my-leads");
+  const user = userEvent.setup();
+  const lead = {
+    id: "lead-1",
+    leadNumber: "LB-0001",
+    name: "Ada Example",
+    company: "Example Co",
+    email: "ada@example.com",
+    phone: "+91 90000 00000",
+    status: "NEW",
+    priority: "HIGH",
+    category: null,
+    source: { id: "source-1", name: "Website" },
+    nextFollowUpAt: null,
+    lastActivity: { occurredAt: new Date("2030-01-01T10:00:00Z"), entries: [{ type: "CALL", action: "OUTBOUND", response: "PICKED_UP", reason: null }] },
+  };
+  const baseProps = {
+    leads: [lead],
+    initial: { page: 1, pageSize: 25, sortDirection: "desc" as const, filters: {} },
+    pagination: { page: 1, pageSize: 25, total: 1, totalPages: 1 },
+    leadSources: [],
+    user: { id: "sales-1", role: "SALES" },
+    canCreate: false,
+  };
+
+  const { rerender } = render(
+    <RouterHarness><SalesMyLeadsPageContent {...baseProps} canArchive={false} canDelete={false} /></RouterHarness>,
+  );
+  for (const heading of ["Row", "Lead", "Status / Priority", "Source", "Last Activity", "Next Follow-up", "Action"]) {
+    assert.ok(screen.getByRole("columnheader", { name: heading }), heading);
+  }
+  assert.ok(screen.getByText("Ada Example"));
+  assert.ok(screen.getByText("Example Co"));
+  assert.ok(screen.getByText("Website"));
+  const actionHeader = screen.getByRole("columnheader", { name: "Action" });
+  assert.ok(actionHeader.className.includes("w-[110px]"));
+  assert.ok(actionHeader.className.includes("whitespace-nowrap"));
+  assert.equal(screen.queryByRole("button", { name: "Archive Ada Example" }), null);
+  assert.equal(screen.queryByRole("button", { name: "Delete Ada Example" }), null);
+  assert.equal(screen.queryByRole("button", { name: "View details for Ada Example" }), null);
+
+  rerender(<RouterHarness><SalesMyLeadsPageContent {...baseProps} canArchive canDelete /></RouterHarness>);
+  assert.equal(screen.queryByRole("button", { name: "View details for Ada Example" }), null);
+  await user.click(screen.getByRole("button", { name: "Archive Ada Example" }));
+  assert.ok(screen.getByRole("alertdialog", { name: "Archive lead?" }));
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  assert.equal(screen.queryByRole("alertdialog"), null);
+  await user.click(screen.getByRole("button", { name: "Delete Ada Example" }));
+  assert.ok(screen.getByRole("alertdialog", { name: "Delete lead?" }));
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
   cleanup();
 });
 

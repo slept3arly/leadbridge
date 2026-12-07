@@ -21,7 +21,6 @@ export default async function SalesMyLeadsPage({
 
   const canDelete = can(user, Permission.DELETE_LEAD);
   const canArchive = can(user, Permission.ARCHIVE_LEAD);
-  const canExport = can(user, Permission.EXPORT_LEADS);
   const canCreate = can(user, Permission.CREATE_LEAD);
 
   const [result, leadSources] = await Promise.all([
@@ -54,10 +53,12 @@ export default async function SalesMyLeadsPage({
       <Navbar
         title="My Leads"
         subtitle={userName}
-        showResync
+        hideBack
+        centerBrand
+        showRefreshPage
         actions={
           <>
-            <SignOutButton />
+            <SignOutButton showLabel />
           </>
         }
       />
@@ -67,7 +68,6 @@ export default async function SalesMyLeadsPage({
         pagination={result.pagination}
         leadSources={leadSources}
         user={user}
-        canExport={canExport}
         canDelete={canDelete}
         canArchive={canArchive}
         canCreate={canCreate}

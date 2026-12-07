@@ -19,6 +19,7 @@ export function DataTable<T>({
   emptyAction,
   className,
   tableClassName,
+  loadingFallback,
   compact = false,
   rowKey,
   onRowClick,
@@ -32,13 +33,16 @@ export function DataTable<T>({
   emptyAction?: ReactNode;
   className?: string;
   tableClassName?: string;
+  loadingFallback?: ReactNode;
   compact?: boolean;
   rowKey?: (row: T, index: number) => string | number;
   onRowClick?: (row: T) => void;
   getRowAccessibleLabel?: (row: T, index: number) => string;
 }) {
   if (isLoading) {
-    return <SkeletonTable rows={5} cols={columns.length} compact={compact} />;
+    return loadingFallback === undefined
+      ? <SkeletonTable rows={5} cols={columns.length} compact={compact} />
+      : loadingFallback;
   }
 
   if (rows.length === 0) {
@@ -68,7 +72,7 @@ export function DataTable<T>({
   return (
     <div className={cn("w-full overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-panel)]", className)}>
       <div className="overflow-x-auto">
-        <table className={cn("min-w-full divide-y divide-[var(--color-border)] text-left text-sm", tableClassName)} role="table">
+        <table className={cn("w-full min-w-full divide-y divide-[var(--color-border)] text-left text-sm", tableClassName)} role="table">
           <thead>
             <tr className="border-b border-[var(--color-border)] bg-slate-50/80">
               {columns.map((column) => (

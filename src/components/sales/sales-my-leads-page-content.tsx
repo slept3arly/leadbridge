@@ -2,7 +2,9 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { ArrowLeft, Plus, Archive, Trash2 } from "lucide-react";
 import { DataTable, type Column } from "@/components/shared/data-table";
+import { MyLeadsSkeleton } from "@/components/sales/my-leads-skeleton";
 import { LeadDetailDialog } from "@/components/sales/lead-detail-dialog";
 import { LeadDetailsModal } from "@/components/sales/lead-details-modal";
 import { SalesTableControls } from "@/components/sales/sales-table-controls";
@@ -12,22 +14,25 @@ import { Button } from "@/components/ui/button";
 import { GoToTopButton } from "@/components/sales/go-to-top-button";
 import { LeadStatusPriorityCell } from "@/components/leads/lead-status-priority-cell";
 import { IconActionButton } from "@/components/ui/icon-action-button";
-import { Plus, Archive, Trash2, ExternalLink } from "lucide-react";
-import { formatTimeAgo, formatDate } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { DateTimeCell } from "@/components/ui/date-time-cell";
+import { formatTimeAgo } from "@/lib/utils";
 import { toast } from "sonner";
 import type { TableQueryState } from "@/hooks/use-table-query";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { useCrmSync } from "@/hooks/use-crm-sync";
 import { CRM_MUTATION_ENTITY_TYPES } from "@/lib/crm-sync";
-import { ACTIVITY_ACTION_LABELS, ACTIVITY_RESPONSE_LABELS } from "@/lib/activity-options";
+import { ACTIVITY_ACTION_LABELS, ACTIVITY_RESPONSE_LABELS, isSuccessfulActivityResponse } from "@/lib/activity-options";
 import { getActivityReasonLabel } from "@/lib/activity-reasons";
 import { getLeadDisplayName } from "@/lib/lead-display";
+import { navigateBackOrHome } from "@/lib/navbar-navigation";
 
 export type SalesLeadRow = {
   id: string;
   leadNumber: string;
   name: string | null;
   company: string | null;
+  email?: string | null;
   phone: string | null;
   status: string;
   priority: string;
@@ -75,21 +80,35 @@ function LastActivityCell({ lastActivity }: { lastActivity: SalesLeadRow["lastAc
     );
     const visible = sorted.slice(0, 2);
     const remaining = sorted.length - visible.length;
-    const lines = visible.map(formatLastActivityEntry);
-    if (remaining > 0) lines.push(`+${remaining} more`);
-    return { lines, timeAgo: formatTimeAgo(lastActivity.occurredAt) };
+    return { entries: visible, remaining, timeAgo: formatTimeAgo(lastActivity.occurredAt) };
   })();
 
   if (display === null) {
-    return <span className="text-sm text-[var(--color-muted)]">No activity</span>;
+    return <span className="text-sm text-[var(--color-muted)]">No activity yet</span>;
   }
 
   return (
-    <div className="min-w-0 leading-tight [overflow-wrap:anywhere]">
-      {display.lines.map((line, i) => (
-        <div key={i} className="text-sm text-[var(--color-ink)]">{line}</div>
+    <div className="min-w-0 space-y-1 leading-tight [overflow-wrap:anywhere]">
+      {display.entries.map((entry, i) => entry.type === "CALL" || entry.type === "WHATSAPP" ? (
+        <div key={i} className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs font-medium text-[var(--color-ink)]">
+            {ACTIVITY_ACTION_LABELS[entry.type as keyof typeof ACTIVITY_ACTION_LABELS] ?? entry.type}
+          </span>
+          {entry.response && (
+            <Badge
+              label={ACTIVITY_RESPONSE_LABELS[entry.response] ?? entry.response}
+              toneKey={isSuccessfulActivityResponse(entry.response) ? "CONVERTED" : "OLD"}
+              variant="rounded"
+              className="px-1.5 py-0.5 text-[10px]"
+            />
+          )}
+          {entry.reason && <span className="text-xs text-[var(--color-muted)]">{getActivityReasonLabel(entry.reason)}</span>}
+        </div>
+      ) : (
+        <div key={i} className="text-xs font-medium text-[var(--color-ink)]">{formatLastActivityEntry(entry)}</div>
       ))}
-      <div className="text-sm text-[var(--color-muted)]">{display.timeAgo}</div>
+      {display.remaining > 0 && <div className="text-xs text-[var(--color-muted)]">+{display.remaining} more</div>}
+      <div className="text-xs text-[var(--color-muted)]">{display.timeAgo}</div>
     </div>
   );
 }
@@ -100,8 +119,6 @@ function NextFollowUpCell({ nextFollowUpAt }: { nextFollowUpAt: Date | null }) {
     const now = new Date();
     const due = new Date(nextFollowUpAt);
     const isOverdue = due < now;
-
-    const dateLabel = formatDate(due, "-");
 
     if (isOverdue) {
       const diffMs = now.getTime() - due.getTime();
@@ -117,21 +134,9 @@ function NextFollowUpCell({ nextFollowUpAt }: { nextFollowUpAt: Date | null }) {
 
       const urgencyLabel = parts.length > 0 ? `Overdue · ${parts.join(" ")}` : "Overdue";
 
-      return { dateLabel, urgencyLabel, isOverdue: true };
+      return { urgencyLabel, isOverdue: true };
     } else {
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const dueDay = new Date(due.getFullYear(), due.getMonth(), due.getDate());
-      const diffDays = Math.round((dueDay.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-
-      let dayLabel: string;
-      if (diffDays === 0) dayLabel = "Today";
-      else if (diffDays === 1) dayLabel = "Tomorrow";
-      else {
-        const month = due.toLocaleString("en-IN", { month: "short" });
-        dayLabel = `${due.getDate()} ${month}`;
-      }
-
-      return { dateLabel: dayLabel, urgencyLabel: "Pending", isOverdue: false };
+      return { urgencyLabel: "Pending", isOverdue: false };
     }
   })();
 
@@ -141,7 +146,7 @@ function NextFollowUpCell({ nextFollowUpAt }: { nextFollowUpAt: Date | null }) {
 
   return (
     <div className="min-w-0 leading-tight [overflow-wrap:anywhere]">
-      <div className="text-sm text-[var(--color-ink)]">{display.dateLabel}</div>
+      <DateTimeCell value={nextFollowUpAt} overdue={display.isOverdue} />
       <div className="flex items-center gap-1.5 mt-0.5">
         {display.isOverdue ? (
           <span className="inline-flex max-w-full items-center whitespace-normal break-words rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-700">
@@ -163,7 +168,6 @@ export function SalesMyLeadsPageContent({
   pagination,
   leadSources,
   user,
-  canExport,
   canDelete,
   canArchive,
   canCreate,
@@ -173,7 +177,6 @@ export function SalesMyLeadsPageContent({
   pagination?: { page: number; pageSize: number; total: number; totalPages: number };
   leadSources: Array<{ id: string; name: string }>;
   user: { id: string; role: string };
-  canExport: boolean;
   canDelete: boolean;
   canArchive: boolean;
   canCreate: boolean;
@@ -242,13 +245,11 @@ export function SalesMyLeadsPageContent({
       key: "lead",
       header: "Lead",
       render: (lead: SalesLeadRow) => (
-        <div className="min-w-0 max-w-[220px] [overflow-wrap:anywhere]">
-          <p className="text-sm font-semibold">{getLeadDisplayName(lead.name)}</p>
-          {lead.company && (
-            <p className="text-sm text-[var(--color-muted)]">{lead.company}</p>
-          )}
-          {lead.phone && (
-            <p className="text-sm text-[var(--color-muted)]">{lead.phone}</p>
+        <div className="min-w-0 max-w-[260px] [overflow-wrap:anywhere]">
+          <p className="text-sm font-semibold text-[var(--color-ink)]">{getLeadDisplayName(lead.name)}</p>
+          {lead.company && <p className="text-xs text-[var(--color-muted)]">{lead.company}</p>}
+          {(lead.phone || lead.email || lead.leadNumber) && (
+            <p className="text-xs text-[var(--color-muted)]">{lead.phone ?? lead.email ?? `#${lead.leadNumber}`}</p>
           )}
         </div>
       ),
@@ -264,8 +265,8 @@ export function SalesMyLeadsPageContent({
       key: "source",
       header: "Source",
       render: (lead: SalesLeadRow) => (
-        <span className="block min-w-0 text-sm [overflow-wrap:anywhere]">
-          {lead.source?.name ?? <span className="text-sm text-[var(--color-muted)]">-</span>}
+        <span className="block min-w-0 text-sm font-medium text-[var(--color-ink)] [overflow-wrap:anywhere]">
+          {lead.source?.name ?? <span className="text-xs font-normal text-[var(--color-muted)]">—</span>}
         </span>
       ),
     },
@@ -281,43 +282,36 @@ export function SalesMyLeadsPageContent({
     },
     {
       key: "actions",
-      header: "Actions",
-      headerClassName: "text-center",
-      className: "text-center",
+      header: "Action",
+      headerClassName: "w-[110px] whitespace-nowrap text-center",
+      className: "w-[110px] whitespace-nowrap text-center",
       render: (lead: SalesLeadRow) => (
         <div
-          className="min-w-[130px]"
+          className="flex items-center justify-center gap-1"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-center gap-1">
-            {canArchive ? (
-              <IconActionButton
-                icon={Archive}
-                label={`Archive ${getLeadDisplayName(lead.name)}`}
-                isLoading={archiving && archiveTarget === lead.id}
-                onClick={() => {
-                  setArchiveError(null);
-                  setArchiveTarget(lead.id);
-                }}
-              />
-            ) : null}
-            {canDelete ? (
-              <IconActionButton
-                icon={Trash2}
-                label={`Delete ${getLeadDisplayName(lead.name)}`}
-                isLoading={deleting && deleteTarget === lead.id}
-                onClick={() => {
-                  setDeleteError(null);
-                  setDeleteTarget(lead.id);
-                }}
-              />
-            ) : null}
+          {canArchive ? (
             <IconActionButton
-              icon={ExternalLink}
-              label={`View details for ${getLeadDisplayName(lead.name)}`}
-              onClick={() => setDetailLeadId(lead.id)}
+              icon={Archive}
+              label={`Archive ${getLeadDisplayName(lead.name)}`}
+              isLoading={archiving && archiveTarget === lead.id}
+              onClick={() => {
+                setArchiveError(null);
+                setArchiveTarget(lead.id);
+              }}
             />
-          </div>
+          ) : null}
+          {canDelete ? (
+            <IconActionButton
+              icon={Trash2}
+              label={`Delete ${getLeadDisplayName(lead.name)}`}
+              isLoading={deleting && deleteTarget === lead.id}
+              onClick={() => {
+                setDeleteError(null);
+                setDeleteTarget(lead.id);
+              }}
+            />
+          ) : null}
         </div>
       ),
     },
@@ -329,11 +323,31 @@ export function SalesMyLeadsPageContent({
         initial={initial}
         pagination={pagination}
         leadSources={leadSources}
-        showExportShortcut={canExport}
+        salesLayout
+        leadingAction={(
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            aria-label="Back"
+            className="h-10 shrink-0 rounded-xl px-3 focus-visible:ring-[var(--color-brand)]"
+            onClick={() => navigateBackOrHome({
+              pathname: "/sales/my-leads",
+              historyLength: window.history.length,
+              back: () => router.back(),
+              push: (href) => router.push(href),
+              refresh: () => router.refresh(),
+              scheduleRefresh: (callback) => window.setTimeout(callback, 50),
+            })}
+          >
+            <ArrowLeft size={16} aria-hidden="true" />
+            Back
+          </Button>
+        )}
         startTransition={startTransition}
         actions={
           canCreate ? (
-            <Button variant="secondary" onClick={() => setCreateOpen(true)}>
+            <Button variant="primary" onClick={() => setCreateOpen(true)} className="h-10 shrink-0 rounded-xl">
               <Plus size={16} />
               Create Lead
             </Button>
@@ -345,32 +359,26 @@ export function SalesMyLeadsPageContent({
           ? "Updating leads."
           : `${pagination?.total ?? leads.length} ${(pagination?.total ?? leads.length) === 1 ? "lead" : "leads"} found.`}
       </div>
-      {leads.length > 0 || isPending ? (
-        <div aria-busy={isPending}>
-          <DataTable
-            rows={leads}
-            columns={columns}
-            isLoading={isPending}
-            onRowClick={(row) => setDetailLeadId(row.id)}
-            getRowAccessibleLabel={(row) => `Open details for ${getLeadDisplayName(row.name)}`}
-          />
-        </div>
-      ) : (
-        <div className="rounded-2xl border border-dashed border-[var(--color-border)] bg-slate-50 px-6 py-10 text-center">
-          <h3 className="text-lg font-semibold">No leads found</h3>
-          <p className="mt-2 text-sm text-[var(--color-muted)]">Try adjusting your filters or create a new lead.</p>
-          {canCreate && (
-            <Button
-              variant="secondary"
-              onClick={() => setCreateOpen(true)}
-              className="mt-4 gap-1.5"
-            >
+      <div aria-busy={isPending}>
+        <DataTable
+          rows={leads}
+          columns={columns}
+          isLoading={isPending}
+          loadingFallback={<MyLeadsSkeleton variant="table-only" />}
+          compact
+          tableClassName="min-w-[1080px]"
+          emptyTitle="No leads found"
+          emptyDescription="Try adjusting your search or filters."
+          emptyAction={canCreate ? (
+            <Button type="button" variant="primary" onClick={() => setCreateOpen(true)} className="gap-1.5">
               <Plus size={16} />
               Create Lead
             </Button>
-          )}
-        </div>
-      )}
+          ) : undefined}
+          onRowClick={(row) => setDetailLeadId(row.id)}
+          getRowAccessibleLabel={(row) => `Open details for ${getLeadDisplayName(row.name)}`}
+        />
+      </div>
       <GoToTopButton />
       <LeadDetailDialog
         currentUserId={user.id}

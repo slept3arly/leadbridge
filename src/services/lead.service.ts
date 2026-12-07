@@ -237,7 +237,7 @@ export class LeadService {
           WHEN 'not-interested' THEN "responded" AND "interest" = 'NOT_INTERESTED'
           WHEN 'detail-shared' THEN "responded" AND "interest" = 'DETAIL_SHARED'
           WHEN 'positive' THEN "responded" AND "interest" = 'POSITIVE'
-          WHEN 'others' THEN "responded" AND "interest" IS NULL
+          WHEN 'ordered' THEN "responded" AND "interest" = 'ORDERED'
           ELSE false
         END
       `;

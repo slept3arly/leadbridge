@@ -35,7 +35,7 @@ type SalesActivityTreeRow = {
   notInterestedCount: bigint;
   detailSharedCount: bigint;
   positiveCount: bigint;
-  otherInterestCount: bigint;
+  orderedCount: bigint;
 };
 
 export class DashboardService {
@@ -313,7 +313,7 @@ export class DashboardService {
             COUNT(*) FILTER (WHERE "responded" AND "interest" = 'NOT_INTERESTED') AS "notInterestedCount",
             COUNT(*) FILTER (WHERE "responded" AND "interest" = 'DETAIL_SHARED') AS "detailSharedCount",
             COUNT(*) FILTER (WHERE "responded" AND "interest" = 'POSITIVE') AS "positiveCount",
-            COUNT(*) FILTER (WHERE "responded" AND "interest" IS NULL) AS "otherInterestCount"
+            COUNT(*) FILTER (WHERE "responded" AND "interest" = 'ORDERED') AS "orderedCount"
           FROM lead_flow
           GROUP BY "leadStatus"
         ),
@@ -337,7 +337,7 @@ export class DashboardService {
           COALESCE(root_counts."notInterestedCount", 0) AS "notInterestedCount",
           COALESCE(root_counts."detailSharedCount", 0) AS "detailSharedCount",
           COALESCE(root_counts."positiveCount", 0) AS "positiveCount",
-          COALESCE(root_counts."otherInterestCount", 0) AS "otherInterestCount"
+          COALESCE(root_counts."orderedCount", 0) AS "orderedCount"
         FROM statuses
         LEFT JOIN root_counts ON root_counts."leadStatus" = statuses."leadStatus"
         LEFT JOIN method_counts ON method_counts."leadStatus" = statuses."leadStatus"
@@ -367,7 +367,7 @@ export class DashboardService {
         notInterestedCount: toCount(row?.notInterestedCount),
         detailSharedCount: toCount(row?.detailSharedCount),
         positiveCount: toCount(row?.positiveCount),
-        otherInterestCount: toCount(row?.otherInterestCount),
+        orderedCount: toCount(row?.orderedCount),
       };
     });
     const workedLeadsToday = activityTree.reduce((sum, branch) => sum + branch.leadCount, 0);

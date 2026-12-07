@@ -22,6 +22,7 @@ export const ACTIVITY_INTEREST_OPTIONS = [
   { value: "NOT_INTERESTED", label: "Not interested" },
   { value: "DETAIL_SHARED", label: "Detail shared" },
   { value: "POSITIVE", label: "Positive" },
+  { value: "ORDERED", label: "Ordered" },
 ] as const;
 export const ACTIVITY_INTEREST_VALUES = ACTIVITY_INTEREST_OPTIONS.map(({ value }) => value);
 export const SUCCESSFUL_ACTIVITY_RESPONSE_VALUES = ["PICKED_UP", "REPLIED"] as const;
