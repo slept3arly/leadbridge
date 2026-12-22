@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { parseListQuery } from "../src/lib/query-builder";
+import { buildNewLeadCreatedHref } from "../src/lib/activity-tree";
 
 const databaseUrl = process.env.LEADBRIDGE_TEST_DATABASE_URL;
 
@@ -24,7 +25,7 @@ test("unified sales dashboard activity counts unique leads across methods and fl
   const end = endOfTodayUTC();
   const yesterday = new Date(start.getTime() - 1);
   const tomorrow = new Date(start.getTime() + 24 * 60 * 60 * 1000);
-  const addLead = async (displayName: string, assignedUserId: string, status: "NEW" | "OLD" | "CONVERTED" = "NEW", createdAt = new Date()) => {
+  const addLead = async (displayName: string, assignedUserId: string, status: "NEW" | "OLD" | "CONVERTED" = "NEW", createdAt = start) => {
     const lead = await prisma.lead.create({ data: { displayName, assignedUserId, status, createdAt } });
     leadIds.push(lead.id);
     return lead.id;
@@ -49,12 +50,16 @@ test("unified sales dashboard activity counts unique leads across methods and fl
     const newLeadC = await addLead("Tree New C", salesId, "NEW");
     const newLeadD = await addLead("Tree New D", salesId, "NEW");
     const newLeadE = await addLead("Tree New E", salesId, "NEW", yesterday);
+    const unworkedNewToday = await addLead("Tree New Unworked Today", salesId, "NEW");
+    const unworkedNewBeforeToday = await addLead("Tree New Unworked Before Today", salesId, "NEW", yesterday);
     const oldLead = await addLead("Tree Old", salesId, "OLD");
     const otherOwnerLead = await addLead("Tree Other Owner", otherSalesId, "NEW");
     const otherStatusLead = await addLead("Tree Other Status", salesId, "CONVERTED");
     const followUpOnlyLead = await addLead("Tree Follow-up Only", salesId, "NEW");
     const archivedLead = await addLead("Tree Archived", salesId, "NEW");
     await prisma.lead.update({ where: { id: archivedLead }, data: { isArchived: true } });
+    const deletedLead = await addLead("Tree Deleted", salesId, "NEW");
+    await prisma.lead.update({ where: { id: deletedLead }, data: { isDeleted: true } });
 
     await Promise.all([
       // Several same-day calls count once; successful outcomes use the latest successful interaction across methods.
@@ -94,22 +99,22 @@ test("unified sales dashboard activity counts unique leads across methods and fl
     assert.deepEqual(dashboard.activityTree.map(({ status }) => status), ["NEW", "OLD", "CONVERTED"]);
     assert.equal(dashboard.workedLeadsToday, 7);
     assert.equal(branch("NEW").leadCount, 5);
-    assert.equal(branch("NEW").createdTodayCount, 4);
-    assert.equal(branch("NEW").createdBeforeTodayCount, 1);
-    assert.equal(branch("NEW").createdTodayCount + branch("NEW").createdBeforeTodayCount, branch("NEW").leadCount);
+    assert.equal(branch("NEW").createdTodayCount, 6);
+    assert.equal(branch("NEW").createdBeforeTodayCount, 2);
+    assert.equal(branch("NEW").createdTodayCount + branch("NEW").createdBeforeTodayCount, 8);
     assert.equal(branch("OLD").leadCount, 1);
     assert.deepEqual(branch("NEW"), {
-      status: "NEW", leadCount: 5, createdTodayCount: 4, createdBeforeTodayCount: 1, callCount: 5, whatsappCount: 2,
+      status: "NEW", leadCount: 5, createdTodayCount: 6, createdBeforeTodayCount: 2, callCount: 5, whatsappCount: 2,
       respondedCount: 4, noResponseCount: 1, interestedCount: 4,
       notInterestedCount: 0, detailSharedCount: 1, positiveCount: 1, orderedCount: 1,
     });
     assert.deepEqual(branch("OLD"), {
-      status: "OLD", leadCount: 1, createdTodayCount: 1, createdBeforeTodayCount: 0, callCount: 1, whatsappCount: 1,
+      status: "OLD", leadCount: 1, createdTodayCount: 0, createdBeforeTodayCount: 0, callCount: 1, whatsappCount: 1,
       respondedCount: 1, noResponseCount: 0, interestedCount: 0,
       notInterestedCount: 1, detailSharedCount: 0, positiveCount: 0, orderedCount: 0,
     });
     assert.deepEqual(branch("CONVERTED"), {
-      status: "CONVERTED", leadCount: 1, createdTodayCount: 1, createdBeforeTodayCount: 0, callCount: 1, whatsappCount: 0,
+      status: "CONVERTED", leadCount: 1, createdTodayCount: 0, createdBeforeTodayCount: 0, callCount: 1, whatsappCount: 0,
       respondedCount: 1, noResponseCount: 0, interestedCount: 1,
       notInterestedCount: 0, detailSharedCount: 0, positiveCount: 1, orderedCount: 0,
     });
@@ -119,6 +124,10 @@ test("unified sales dashboard activity counts unique leads across methods and fl
       return result.data.map(({ id }) => id).sort();
     };
     const newLeadIds = [newLeadA, newLeadB, newLeadC, newLeadD, newLeadE].sort();
+    const createdTodayParams = new URL(buildNewLeadCreatedHref(true, start), "http://localhost").searchParams;
+    const createdBeforeParams = new URL(buildNewLeadCreatedHref(false, start), "http://localhost").searchParams;
+    assert.deepEqual(await listIds(createdTodayParams.toString()), [newLeadA, newLeadB, newLeadC, newLeadD, followUpOnlyLead, unworkedNewToday].sort());
+    assert.deepEqual(await listIds(createdBeforeParams.toString()), [newLeadE, unworkedNewBeforeToday].sort());
     assert.deepEqual(await listIds("filter.activityDate=today&filter.activityFlow=worked"), [...newLeadIds, oldLead, otherStatusLead].sort());
     assert.deepEqual(await listIds("filter.activityDate=today&filter.status=NEW&filter.activityFlow=worked"), newLeadIds);
     assert.deepEqual(await listIds("filter.activityDate=today&filter.status=NEW&filter.activityAction=CALL&filter.activityFlow=call"), newLeadIds);

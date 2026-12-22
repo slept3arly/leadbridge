@@ -7,7 +7,7 @@ import { CRM_MUTATION_ENTITY_TYPES } from "@/lib/crm-sync";
 import { KpiCard } from "@/components/shared/kpi-card";
 import { ACTIVITY_ACTION_OPTIONS, getActivityInterestLabel, getActivityResponseLabel } from "@/lib/activity-options";
 import { getStatusLabel } from "@/lib/lead-constants";
-import { buildActivityTreeHref, type ActivityTreeFlow } from "@/lib/activity-tree";
+import { buildActivityTreeHref, buildNewLeadCreatedHref, type ActivityTreeFlow } from "@/lib/activity-tree";
 import { MonthlyReportDownload } from "@/components/sales/monthly-report-download";
 
 interface AttentionCounts {
@@ -49,7 +49,7 @@ function ActivityNode({
   label: string;
   count: number;
   kind: "root" | "oldBranch" | "newBranch" | "convertedBranch" | "method" | "responded" | "noResponse" | "interested" | "notInterested" | "detail" | "positive" | "ordered";
-  href?: string;
+  href: string;
 }) {
   const styles = {
     root: "min-h-8 rounded-full border border-[var(--color-ink)] bg-[var(--color-ink)] px-3 py-1.5 text-white group-hover:bg-slate-800",
@@ -108,14 +108,14 @@ function ActivityNode({
     ordered: "text-violet-950",
   };
 
-  const content = (
+  return (
+    <Link href={href} className={`${kind === "root" ? "inline-flex w-fit max-w-full" : "block"} group min-w-0 rounded-xl transition-all hover:-translate-y-[1px] hover:shadow-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--color-brand)] focus-visible:ring-offset-2`}>
       <div className={`flex w-full items-center justify-between gap-2 ${styles[kind]}`}>
         <span className={`min-w-0 truncate ${labelStyles[kind]}`}>{label}</span>
         <span className={`shrink-0 tabular-nums ${countColorStyles[kind]} ${countStyles[kind]}`}>{count}</span>
       </div>
+    </Link>
   );
-  const className = `${kind === "root" ? "inline-flex w-fit max-w-full" : "block"} group min-w-0 rounded-xl transition-all hover:-translate-y-[1px] hover:shadow-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--color-brand)] focus-visible:ring-offset-2`;
-  return href ? <Link href={href} className={className}>{content}</Link> : <div className={className}>{content}</div>;
 }
 
 function ContactMethodMergeConnector() {
@@ -152,12 +152,12 @@ function ActivityBranch({ branch }: { branch: ActivityTreeBranch }) {
         <ActivityNode label={`${getStatusLabel(branch.status)} Leads`} count={branch.leadCount} kind={branch.status === "OLD" ? "oldBranch" : branch.status === "CONVERTED" ? "convertedBranch" : "newBranch"} href={buildActivityTreeHref({ status: branch.status, flow: "worked" })} />
       </div>
       {branch.status === "NEW" && <>
+        <p className="mt-3 text-center text-[11px] font-semibold uppercase tracking-wide text-[var(--color-muted)]">All active New leads by creation date</p>
         <DescendantConnector parentX="50%" columns={2} />
         <div className="grid min-w-0 grid-cols-2">
-          <div className="px-1"><ActivityNode label="Created Today" count={branch.createdTodayCount} kind="method" /></div>
-          <div className="px-1"><ActivityNode label="Created Before Today" count={branch.createdBeforeTodayCount} kind="method" /></div>
+          <div className="px-1"><ActivityNode label="Created Today" count={branch.createdTodayCount} kind="method" href={buildNewLeadCreatedHref(true)} /></div>
+          <div className="px-1"><ActivityNode label="Created Before Today" count={branch.createdBeforeTodayCount} kind="method" href={buildNewLeadCreatedHref(false)} /></div>
         </div>
-        <p className="mt-3 text-center text-[11px] font-semibold uppercase tracking-wide text-[var(--color-muted)]">Today&apos;s activity by contact method</p>
       </>}
       <DescendantConnector parentX="50%" columns={2} />
       <div className="grid min-w-0 grid-cols-2">

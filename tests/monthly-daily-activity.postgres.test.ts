@@ -27,7 +27,7 @@ test("Monthly Daily Activity is organization-wide, daily, unique, zero-filled, a
   const day1Date = day1.toISOString().slice(0, 10);
   const day2Date = day2.toISOString().slice(0, 10);
 
-  const addLead = async (name: string, assignedUserId: string, status: "NEW" | "OLD" = "NEW", createdAt = day1) => {
+  const addLead = async (name: string, assignedUserId: string, status: "NEW" | "OLD" | "CONVERTED" = "NEW", createdAt = day1) => {
     const lead = await prisma.lead.create({ data: { displayName: name, assignedUserId, status, createdAt } });
     leadIds.push(lead.id);
     return lead.id;

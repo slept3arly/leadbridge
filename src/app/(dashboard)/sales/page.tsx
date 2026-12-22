@@ -11,7 +11,7 @@ import { TAG } from "@/lib/cache-tags";
 const getDashboardData = cache((userId: string) =>
   unstable_cache(
     async () => dashboardService.sales(userId),
-    [`dashboard-sales-v5-${userId}`],
+    [`dashboard-sales-v6-${userId}`],
     { tags: [TAG.DASHBOARD(userId), TAG.ATTENTION(userId)] },
   )(),
 );

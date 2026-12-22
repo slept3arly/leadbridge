@@ -36,8 +36,6 @@ type SalesActivityMetricRow = {
 type SalesActivityTreeRow = {
   leadStatus: string;
   leadCount: bigint;
-  createdTodayCount: bigint;
-  createdBeforeTodayCount: bigint;
   callCount: bigint;
   whatsappCount: bigint;
   respondedCount: bigint;
@@ -47,6 +45,11 @@ type SalesActivityTreeRow = {
   detailSharedCount: bigint;
   positiveCount: bigint;
   orderedCount: bigint;
+};
+
+type NewLeadCreationCountRow = {
+  createdTodayCount: bigint;
+  createdBeforeTodayCount: bigint;
 };
 
 export class DashboardService {
@@ -234,6 +237,7 @@ export class DashboardService {
       weekFollowUpCount,
       activityMetrics,
       activityTreeRows,
+      newLeadCreationCountRows,
     ] = await Promise.all([
       prisma.lead.groupBy({
         by: ["status"],
@@ -318,8 +322,6 @@ export class DashboardService {
           SELECT
             "leadStatus",
             COUNT(*) AS "leadCount",
-            COUNT(*) FILTER (WHERE "createdToday") AS "createdTodayCount",
-            COUNT(*) FILTER (WHERE NOT "createdToday") AS "createdBeforeTodayCount",
             COUNT(*) FILTER (WHERE "responded") AS "respondedCount",
             COUNT(*) FILTER (WHERE NOT "responded") AS "noResponseCount",
             COUNT(*) FILTER (WHERE "responded" AND "interest" IS DISTINCT FROM 'NOT_INTERESTED') AS "interestedCount",
@@ -342,8 +344,6 @@ export class DashboardService {
         SELECT
           statuses."leadStatus" AS "leadStatus",
           COALESCE(root_counts."leadCount", 0) AS "leadCount",
-          COALESCE(root_counts."createdTodayCount", 0) AS "createdTodayCount",
-          COALESCE(root_counts."createdBeforeTodayCount", 0) AS "createdBeforeTodayCount",
           COALESCE(method_counts."callCount", 0) AS "callCount",
           COALESCE(method_counts."whatsappCount", 0) AS "whatsappCount",
           COALESCE(root_counts."respondedCount", 0) AS "respondedCount",
@@ -358,6 +358,16 @@ export class DashboardService {
         LEFT JOIN method_counts ON method_counts."leadStatus" = statuses."leadStatus"
         ORDER BY statuses."leadStatus"
       `,
+      prisma.$queryRaw<NewLeadCreationCountRow[]>`
+        SELECT
+          COUNT(*) FILTER (WHERE lead."createdAt" >= ${startOfToday} AND lead."createdAt" < ${startOfTomorrow}) AS "createdTodayCount",
+          COUNT(*) FILTER (WHERE lead."createdAt" < ${startOfToday}) AS "createdBeforeTodayCount"
+        FROM "Lead" lead
+        WHERE lead."assignedUserId" = ${userId}
+          AND lead."status" = 'NEW'
+          AND lead."isDeleted" = false
+          AND lead."isArchived" = false
+      `,
     ]);
 
     const [activityMetricsRow] = activityMetrics;
@@ -369,13 +379,14 @@ export class DashboardService {
     const noResponse = Number(activityMetricsRow?.noResponse ?? BigInt(0));
     const positive = Number(activityMetricsRow?.positive ?? BigInt(0));
     const notInterested = Number(activityMetricsRow?.notInterested ?? BigInt(0));
+    const newLeadCreationCounts = newLeadCreationCountRows[0];
     const activityTree = (["NEW", "OLD", "CONVERTED"] as const).map((status) => {
       const row = activityTreeRows.find((item) => item.leadStatus === status);
       return {
         status,
         leadCount: toCount(row?.leadCount),
-        createdTodayCount: toCount(row?.createdTodayCount),
-        createdBeforeTodayCount: toCount(row?.createdBeforeTodayCount),
+        createdTodayCount: status === "NEW" ? toCount(newLeadCreationCounts?.createdTodayCount) : 0,
+        createdBeforeTodayCount: status === "NEW" ? toCount(newLeadCreationCounts?.createdBeforeTodayCount) : 0,
         callCount: toCount(row?.callCount),
         whatsappCount: toCount(row?.whatsappCount),
         respondedCount: toCount(row?.respondedCount),

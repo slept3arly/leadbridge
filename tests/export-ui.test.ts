@@ -18,6 +18,7 @@ import {
   selectableColumns,
 } from "../src/lib/export/ui";
 import { getNavigation } from "../src/lib/navigation";
+import { buildNewLeadCreatedHref } from "../src/lib/activity-tree";
 
 const now = new Date("2026-11-07T16:20:00.000Z");
 const admin = { id: "admin-1", role: "ADMIN" as const };
@@ -157,12 +158,17 @@ test("Sales monthly report has one XLSX-only button and keeps its gated dashboar
   assert.match(dashboard, /data\.canExport\s*&&\s*<MonthlyReportDownload\s*\/>/);
 });
 
-test("New Leads activity tree splits worked leads by UTC creation day", () => {
+test("New Leads activity tree counts all active New leads by UTC creation day and links matching filters", () => {
   const dashboard = readFileSync("src/components/sales/sales-dashboard-client.tsx", "utf8");
-  const query = readFileSync("src/lib/activity-tree-query.ts", "utf8");
+  const service = readFileSync("src/services/dashboard.service.ts", "utf8");
   assert.match(dashboard, /label="Created Today" count=\{branch\.createdTodayCount\}/);
   assert.match(dashboard, /label="Created Before Today" count=\{branch\.createdBeforeTodayCount\}/);
-  assert.match(query, /BOOL_OR\("leadCreatedAt" >= \$\{startOfToday\} AND "leadCreatedAt" < \$\{startOfTomorrow\}\) AS "createdToday"/);
+  assert.match(dashboard, /href=\{buildNewLeadCreatedHref\(true\)\}/);
+  assert.match(dashboard, /href=\{buildNewLeadCreatedHref\(false\)\}/);
+  assert.match(service, /COUNT\(\*\) FILTER \(WHERE lead\."createdAt" >= \$\{startOfToday\} AND lead\."createdAt" < \$\{startOfTomorrow\}\)/);
+  assert.match(service, /lead\."status" = 'NEW'[\s\S]*lead\."isDeleted" = false[\s\S]*lead\."isArchived" = false/);
+  assert.match(buildNewLeadCreatedHref(true, new Date("2026-12-22T12:00:00Z")), /dateFrom=2026-12-22T00%3A00%3A00\.000Z/);
+  assert.match(buildNewLeadCreatedHref(false, new Date("2026-12-22T12:00:00Z")), /dateTo=2026-12-21T23%3A59%3A59\.999Z/);
 });
 
 test("count preview ignores stale responses after a newer request is issued", () => {

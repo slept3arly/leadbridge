@@ -25,7 +25,6 @@ export function todayActivityTreeCtes({
       SELECT
         lead."id" AS "leadId",
         lead."status"::text AS "leadStatus",
-        lead."createdAt" AS "leadCreatedAt",
         entry."action"::text AS "action",
         entry."response"::text AS "response",
         entry."interest"::text AS "interest",
@@ -51,7 +50,6 @@ export function todayActivityTreeCtes({
       SELECT
         "leadId",
         "leadStatus",
-        BOOL_OR("leadCreatedAt" >= ${startOfToday} AND "leadCreatedAt" < ${startOfTomorrow}) AS "createdToday",
         BOOL_OR("action" = 'CALL') AS "called",
         BOOL_OR("action" = 'WHATSAPP') AS "whatsApped",
         BOOL_OR("responded") AS "responded",
