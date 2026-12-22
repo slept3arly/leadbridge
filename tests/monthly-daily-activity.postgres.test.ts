@@ -57,6 +57,8 @@ test("Monthly Daily Activity is organization-wide, daily, unique, zero-filled, a
     await addLead("Created new lead without activity", salesA);
     const positiveNewLead = await addLead("New positive lead", salesB);
     const oldLead = await addLead("Old lead across dates", salesB, "OLD");
+    const convertedLead = await addLead("Converted lead worked today", salesA, "CONVERTED");
+    const noResponseLead = await addLead("Activity date match without response", salesA);
     const archivedLead = await addLead("Archived lead excluded", salesA);
     const deletedLead = await addLead("Deleted lead excluded", salesA);
     const nonSalesOwnerLead = await addLead("Non-Sales owner excluded", adminId);
@@ -96,6 +98,16 @@ test("Monthly Daily Activity is organization-wide, daily, unique, zero-filled, a
         { type: "WHATSAPP", response: "REPLIED", interest: "ORDERED" },
       ]),
       addInteraction(oldLead, adminId, day2, [{ type: "CALL", response: "PICKED_UP", interest: "DETAIL_SHARED" }]),
+      addInteraction(convertedLead, salesA, day1, [{ type: "CALL", response: "PICKED_UP" }]),
+      prisma.activityEvent.create({
+        data: {
+          leadId: noResponseLead,
+          actorId: salesA,
+          type: "INTERACTION",
+          occurredAt: day1,
+          entries: { create: [{ type: "CALL", message: "Call recorded without response" }] },
+        },
+      }),
       addInteraction(archivedLead, salesA, day1, [{ type: "CALL", response: "PICKED_UP", interest: "POSITIVE" }]),
       addInteraction(deletedLead, salesA, day1, [{ type: "CALL", response: "PICKED_UP", interest: "POSITIVE" }]),
       addInteraction(nonSalesOwnerLead, adminId, day1, [{ type: "CALL", response: "PICKED_UP", interest: "POSITIVE" }]),
@@ -113,7 +125,7 @@ test("Monthly Daily Activity is organization-wide, daily, unique, zero-filled, a
     const first = result.rows[0]!;
     assert.deepEqual(first, {
       date: day1Date,
-      workedLeadsToday: 3,
+      workedLeadsToday: 5,
       newLeadFollowUp: 1,
       newLeadCreated: 3,
       detailSharedOld: 0,

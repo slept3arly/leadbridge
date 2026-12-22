@@ -27,6 +27,8 @@ interface SalesDashboardData {
 interface ActivityTreeBranch {
   status: "NEW" | "OLD" | "CONVERTED";
   leadCount: number;
+  createdTodayCount: number;
+  createdBeforeTodayCount: number;
   callCount: number;
   whatsappCount: number;
   respondedCount: number;
@@ -47,7 +49,7 @@ function ActivityNode({
   label: string;
   count: number;
   kind: "root" | "oldBranch" | "newBranch" | "convertedBranch" | "method" | "responded" | "noResponse" | "interested" | "notInterested" | "detail" | "positive" | "ordered";
-  href: string;
+  href?: string;
 }) {
   const styles = {
     root: "min-h-8 rounded-full border border-[var(--color-ink)] bg-[var(--color-ink)] px-3 py-1.5 text-white group-hover:bg-slate-800",
@@ -106,14 +108,14 @@ function ActivityNode({
     ordered: "text-violet-950",
   };
 
-  return (
-    <Link href={href} className={`${kind === "root" ? "inline-flex w-fit max-w-full" : "block"} group min-w-0 rounded-xl transition-all hover:-translate-y-[1px] hover:shadow-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--color-brand)] focus-visible:ring-offset-2`}>
+  const content = (
       <div className={`flex w-full items-center justify-between gap-2 ${styles[kind]}`}>
         <span className={`min-w-0 truncate ${labelStyles[kind]}`}>{label}</span>
         <span className={`shrink-0 tabular-nums ${countColorStyles[kind]} ${countStyles[kind]}`}>{count}</span>
       </div>
-    </Link>
   );
+  const className = `${kind === "root" ? "inline-flex w-fit max-w-full" : "block"} group min-w-0 rounded-xl transition-all hover:-translate-y-[1px] hover:shadow-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--color-brand)] focus-visible:ring-offset-2`;
+  return href ? <Link href={href} className={className}>{content}</Link> : <div className={className}>{content}</div>;
 }
 
 function ContactMethodMergeConnector() {
@@ -149,6 +151,14 @@ function ActivityBranch({ branch }: { branch: ActivityTreeBranch }) {
       <div>
         <ActivityNode label={`${getStatusLabel(branch.status)} Leads`} count={branch.leadCount} kind={branch.status === "OLD" ? "oldBranch" : branch.status === "CONVERTED" ? "convertedBranch" : "newBranch"} href={buildActivityTreeHref({ status: branch.status, flow: "worked" })} />
       </div>
+      {branch.status === "NEW" && <>
+        <DescendantConnector parentX="50%" columns={2} />
+        <div className="grid min-w-0 grid-cols-2">
+          <div className="px-1"><ActivityNode label="Created Today" count={branch.createdTodayCount} kind="method" /></div>
+          <div className="px-1"><ActivityNode label="Created Before Today" count={branch.createdBeforeTodayCount} kind="method" /></div>
+        </div>
+        <p className="mt-3 text-center text-[11px] font-semibold uppercase tracking-wide text-[var(--color-muted)]">Today&apos;s activity by contact method</p>
+      </>}
       <DescendantConnector parentX="50%" columns={2} />
       <div className="grid min-w-0 grid-cols-2">
         <div className="px-1"><ActivityNode label={ACTIVITY_ACTION_OPTIONS[0].label} count={branch.callCount} kind="method" href={buildActivityTreeHref({ status: branch.status, action: "CALL", flow: "call" })} /></div>

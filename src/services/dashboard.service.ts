@@ -36,6 +36,8 @@ type SalesActivityMetricRow = {
 type SalesActivityTreeRow = {
   leadStatus: string;
   leadCount: bigint;
+  createdTodayCount: bigint;
+  createdBeforeTodayCount: bigint;
   callCount: bigint;
   whatsappCount: bigint;
   respondedCount: bigint;
@@ -316,6 +318,8 @@ export class DashboardService {
           SELECT
             "leadStatus",
             COUNT(*) AS "leadCount",
+            COUNT(*) FILTER (WHERE "createdToday") AS "createdTodayCount",
+            COUNT(*) FILTER (WHERE NOT "createdToday") AS "createdBeforeTodayCount",
             COUNT(*) FILTER (WHERE "responded") AS "respondedCount",
             COUNT(*) FILTER (WHERE NOT "responded") AS "noResponseCount",
             COUNT(*) FILTER (WHERE "responded" AND "interest" IS DISTINCT FROM 'NOT_INTERESTED') AS "interestedCount",
@@ -338,6 +342,8 @@ export class DashboardService {
         SELECT
           statuses."leadStatus" AS "leadStatus",
           COALESCE(root_counts."leadCount", 0) AS "leadCount",
+          COALESCE(root_counts."createdTodayCount", 0) AS "createdTodayCount",
+          COALESCE(root_counts."createdBeforeTodayCount", 0) AS "createdBeforeTodayCount",
           COALESCE(method_counts."callCount", 0) AS "callCount",
           COALESCE(method_counts."whatsappCount", 0) AS "whatsappCount",
           COALESCE(root_counts."respondedCount", 0) AS "respondedCount",
@@ -368,6 +374,8 @@ export class DashboardService {
       return {
         status,
         leadCount: toCount(row?.leadCount),
+        createdTodayCount: toCount(row?.createdTodayCount),
+        createdBeforeTodayCount: toCount(row?.createdBeforeTodayCount),
         callCount: toCount(row?.callCount),
         whatsappCount: toCount(row?.whatsappCount),
         respondedCount: toCount(row?.respondedCount),

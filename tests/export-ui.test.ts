@@ -157,6 +157,14 @@ test("Sales monthly report has one XLSX-only button and keeps its gated dashboar
   assert.match(dashboard, /data\.canExport\s*&&\s*<MonthlyReportDownload\s*\/>/);
 });
 
+test("New Leads activity tree splits worked leads by UTC creation day", () => {
+  const dashboard = readFileSync("src/components/sales/sales-dashboard-client.tsx", "utf8");
+  const query = readFileSync("src/lib/activity-tree-query.ts", "utf8");
+  assert.match(dashboard, /label="Created Today" count=\{branch\.createdTodayCount\}/);
+  assert.match(dashboard, /label="Created Before Today" count=\{branch\.createdBeforeTodayCount\}/);
+  assert.match(query, /BOOL_OR\("leadCreatedAt" >= \$\{startOfToday\} AND "leadCreatedAt" < \$\{startOfTomorrow\}\) AS "createdToday"/);
+});
+
 test("count preview ignores stale responses after a newer request is issued", () => {
   assert.equal(isCurrentExportCountRequest(4, 4), true);
   assert.equal(isCurrentExportCountRequest(3, 4), false);

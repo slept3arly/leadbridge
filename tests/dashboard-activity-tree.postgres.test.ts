@@ -24,8 +24,8 @@ test("unified sales dashboard activity counts unique leads across methods and fl
   const end = endOfTodayUTC();
   const yesterday = new Date(start.getTime() - 1);
   const tomorrow = new Date(start.getTime() + 24 * 60 * 60 * 1000);
-  const addLead = async (displayName: string, assignedUserId: string, status: "NEW" | "OLD" | "CONVERTED" = "NEW") => {
-    const lead = await prisma.lead.create({ data: { displayName, assignedUserId, status } });
+  const addLead = async (displayName: string, assignedUserId: string, status: "NEW" | "OLD" | "CONVERTED" = "NEW", createdAt = new Date()) => {
+    const lead = await prisma.lead.create({ data: { displayName, assignedUserId, status, createdAt } });
     leadIds.push(lead.id);
     return lead.id;
   };
@@ -48,7 +48,7 @@ test("unified sales dashboard activity counts unique leads across methods and fl
     const newLeadB = await addLead("Tree New B", salesId, "NEW");
     const newLeadC = await addLead("Tree New C", salesId, "NEW");
     const newLeadD = await addLead("Tree New D", salesId, "NEW");
-    const newLeadE = await addLead("Tree New E", salesId, "NEW");
+    const newLeadE = await addLead("Tree New E", salesId, "NEW", yesterday);
     const oldLead = await addLead("Tree Old", salesId, "OLD");
     const otherOwnerLead = await addLead("Tree Other Owner", otherSalesId, "NEW");
     const otherStatusLead = await addLead("Tree Other Status", salesId, "CONVERTED");
@@ -94,19 +94,22 @@ test("unified sales dashboard activity counts unique leads across methods and fl
     assert.deepEqual(dashboard.activityTree.map(({ status }) => status), ["NEW", "OLD", "CONVERTED"]);
     assert.equal(dashboard.workedLeadsToday, 7);
     assert.equal(branch("NEW").leadCount, 5);
+    assert.equal(branch("NEW").createdTodayCount, 4);
+    assert.equal(branch("NEW").createdBeforeTodayCount, 1);
+    assert.equal(branch("NEW").createdTodayCount + branch("NEW").createdBeforeTodayCount, branch("NEW").leadCount);
     assert.equal(branch("OLD").leadCount, 1);
     assert.deepEqual(branch("NEW"), {
-      status: "NEW", leadCount: 5, callCount: 5, whatsappCount: 2,
+      status: "NEW", leadCount: 5, createdTodayCount: 4, createdBeforeTodayCount: 1, callCount: 5, whatsappCount: 2,
       respondedCount: 4, noResponseCount: 1, interestedCount: 4,
       notInterestedCount: 0, detailSharedCount: 1, positiveCount: 1, orderedCount: 1,
     });
     assert.deepEqual(branch("OLD"), {
-      status: "OLD", leadCount: 1, callCount: 1, whatsappCount: 1,
+      status: "OLD", leadCount: 1, createdTodayCount: 1, createdBeforeTodayCount: 0, callCount: 1, whatsappCount: 1,
       respondedCount: 1, noResponseCount: 0, interestedCount: 0,
       notInterestedCount: 1, detailSharedCount: 0, positiveCount: 0, orderedCount: 0,
     });
     assert.deepEqual(branch("CONVERTED"), {
-      status: "CONVERTED", leadCount: 1, callCount: 1, whatsappCount: 0,
+      status: "CONVERTED", leadCount: 1, createdTodayCount: 1, createdBeforeTodayCount: 0, callCount: 1, whatsappCount: 0,
       respondedCount: 1, noResponseCount: 0, interestedCount: 1,
       notInterestedCount: 0, detailSharedCount: 0, positiveCount: 1, orderedCount: 0,
     });

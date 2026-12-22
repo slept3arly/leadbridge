@@ -50,6 +50,9 @@ test("monthly activity query joins the mapped PostgreSQL users table", () => {
   const source = readFileSync(join(process.cwd(), "src/services/export/query.service.ts"), "utf8");
   assert.match(source, /INNER JOIN "users" owner/);
   assert.doesNotMatch(source, /INNER JOIN "User" owner/);
+  assert.match(source, /worked_entries AS \([\s\S]*?event\."occurredAt" >= days\."dayStart"[\s\S]*?entry\."type" IN \('CALL', 'WHATSAPP'\)/);
+  assert.match(source, /COALESCE\(worked\."workedLeadsToday", 0\)/);
+  assert.doesNotMatch(source.match(/worked_entries AS \([\s\S]*?\), worked_totals AS/)?.[0] ?? "", /entry\."response" IS NOT NULL/);
 });
 
 test("lead scope is server-owned and cannot be widened with client assignees", () => {

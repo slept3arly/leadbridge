@@ -191,7 +191,7 @@ export class ExportQueryService {
       orderedNew: bigint;
     }>>`
       WITH days AS (
-        SELECT ${range.from}::timestamptz + (offset_day * INTERVAL '1 day') AS "dayStart"
+        SELECT ${range.from}::timestamptz + (offset_day * INTERVAL '24 hours') AS "dayStart"
         FROM generate_series(0, ${range.rowCount - 1}) AS generated(offset_day)
       ), eligible_leads AS (
         SELECT lead."id", lead."status"::text AS "status", lead."createdAt"
@@ -200,7 +200,7 @@ export class ExportQueryService {
           AND owner."role" = 'SALES' AND owner."isDeleted" = false
         WHERE lead."isDeleted" = false
           AND lead."isArchived" = false
-          AND lead."status" IN ('NEW', 'OLD')
+          AND lead."status" IN ('NEW', 'OLD', 'CONVERTED')
           AND (${actor.role === "ADMIN"} OR (${actor.salesPrivilege === "MANAGER"} AND owner."managerId" = ${actor.id} AND owner."salesPrivilege" IN ('JUNIOR', 'SENIOR')) OR (${actor.salesPrivilege === "SENIOR"} AND owner."id" = ${actor.id}))
       ), contact_entries AS (
         SELECT
@@ -222,7 +222,7 @@ export class ExportQueryService {
         FROM days
         INNER JOIN "ActivityEvent" event
           ON event."occurredAt" >= days."dayStart"
-          AND event."occurredAt" < days."dayStart" + INTERVAL '1 day'
+          AND event."occurredAt" < days."dayStart" + INTERVAL '24 hours'
           AND event."type" = 'INTERACTION'
         INNER JOIN "ActivityEntry" entry ON entry."eventId" = event."id"
           AND entry."type" IN ('CALL', 'WHATSAPP')
@@ -230,6 +230,21 @@ export class ExportQueryService {
           AND entry."type"::text = entry."action"::text
           AND entry."response" IS NOT NULL
         INNER JOIN eligible_leads lead ON lead."id" = event."leadId"
+      ), worked_entries AS (
+        SELECT days."dayStart", event."leadId"
+        FROM days
+        INNER JOIN "ActivityEvent" event
+          ON event."occurredAt" >= days."dayStart"
+          AND event."occurredAt" < days."dayStart" + INTERVAL '24 hours'
+          AND event."type" = 'INTERACTION'
+        INNER JOIN "ActivityEntry" entry ON entry."eventId" = event."id"
+          AND entry."type" IN ('CALL', 'WHATSAPP')
+        INNER JOIN eligible_leads lead ON lead."id" = event."leadId"
+        GROUP BY days."dayStart", event."leadId"
+      ), worked_totals AS (
+        SELECT "dayStart", COUNT(DISTINCT "leadId") AS "workedLeadsToday"
+        FROM worked_entries
+        GROUP BY "dayStart"
       ), lead_days AS (
         SELECT
           "dayStart", "leadId", "status",
@@ -241,7 +256,6 @@ export class ExportQueryService {
       ), activity_totals AS (
         SELECT
           "dayStart",
-          COUNT(DISTINCT "leadId") AS "workedLeadsToday",
           COUNT(DISTINCT "leadId") FILTER (WHERE "status" = 'NEW' AND "followUpInteraction") AS "newLeadFollowUp",
           COUNT(DISTINCT "leadId") FILTER (WHERE "status" = 'OLD' AND "latestInterest" = 'DETAIL_SHARED') AS "detailSharedOld",
           COUNT(DISTINCT "leadId") FILTER (WHERE "status" = 'NEW' AND "latestInterest" = 'DETAIL_SHARED') AS "detailSharedNew",
@@ -256,12 +270,12 @@ export class ExportQueryService {
         FROM days
         INNER JOIN eligible_leads lead ON lead."status" = 'NEW'
           AND lead."createdAt" >= days."dayStart"
-          AND lead."createdAt" < days."dayStart" + INTERVAL '1 day'
+          AND lead."createdAt" < days."dayStart" + INTERVAL '24 hours'
         GROUP BY days."dayStart"
       )
       SELECT
         to_char(days."dayStart" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS "date",
-        COALESCE(activity."workedLeadsToday", 0) AS "workedLeadsToday",
+        COALESCE(worked."workedLeadsToday", 0) AS "workedLeadsToday",
         COALESCE(activity."newLeadFollowUp", 0) AS "newLeadFollowUp",
         COALESCE(created."newLeadCreated", 0) AS "newLeadCreated",
         COALESCE(activity."detailSharedOld", 0) AS "detailSharedOld",
@@ -272,6 +286,7 @@ export class ExportQueryService {
         COALESCE(activity."orderedNew", 0) AS "orderedNew"
       FROM days
       LEFT JOIN activity_totals activity ON activity."dayStart" = days."dayStart"
+      LEFT JOIN worked_totals worked ON worked."dayStart" = days."dayStart"
       LEFT JOIN created_totals created ON created."dayStart" = days."dayStart"
       ORDER BY days."dayStart" ASC
     `);
