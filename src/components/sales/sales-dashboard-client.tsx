@@ -8,6 +8,7 @@ import { KpiCard } from "@/components/shared/kpi-card";
 import { ACTIVITY_ACTION_OPTIONS, getActivityInterestLabel, getActivityResponseLabel } from "@/lib/activity-options";
 import { getStatusLabel } from "@/lib/lead-constants";
 import { buildActivityTreeHref, type ActivityTreeFlow } from "@/lib/activity-tree";
+import { MonthlyReportDownload } from "@/components/sales/monthly-report-download";
 
 interface AttentionCounts {
   todayFollowUpCount: number;
@@ -24,7 +25,7 @@ interface SalesDashboardData {
 }
 
 interface ActivityTreeBranch {
-  status: "NEW" | "OLD";
+  status: "NEW" | "OLD" | "CONVERTED";
   leadCount: number;
   callCount: number;
   whatsappCount: number;
@@ -45,13 +46,14 @@ function ActivityNode({
 }: {
   label: string;
   count: number;
-  kind: "root" | "oldBranch" | "newBranch" | "method" | "responded" | "noResponse" | "interested" | "notInterested" | "detail" | "positive" | "ordered";
+  kind: "root" | "oldBranch" | "newBranch" | "convertedBranch" | "method" | "responded" | "noResponse" | "interested" | "notInterested" | "detail" | "positive" | "ordered";
   href: string;
 }) {
   const styles = {
     root: "min-h-8 rounded-full border border-[var(--color-ink)] bg-[var(--color-ink)] px-3 py-1.5 text-white group-hover:bg-slate-800",
     oldBranch: "min-h-11 rounded-xl border border-slate-800 bg-slate-800 px-4 py-2.5 text-white shadow-sm",
     newBranch: "min-h-11 rounded-xl border border-[var(--color-brand)] bg-[var(--color-brand)] px-4 py-2.5 text-white shadow-sm",
+    convertedBranch: "min-h-11 rounded-xl border border-emerald-700 bg-emerald-700 px-4 py-2.5 text-white shadow-sm",
     method: "min-h-10 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-[var(--color-ink)] group-hover:border-[var(--color-brand)] group-hover:bg-blue-50/40",
     responded: "min-h-10 rounded-xl border border-emerald-300 bg-emerald-50/70 px-3.5 py-2 text-emerald-950",
     noResponse: "min-h-10 rounded-xl border border-dashed border-slate-300 bg-slate-100/90 px-3.5 py-2 text-slate-700",
@@ -65,6 +67,7 @@ function ActivityNode({
     root: "text-xs font-semibold text-white",
     oldBranch: "text-sm font-semibold text-white",
     newBranch: "text-sm font-semibold text-white",
+    convertedBranch: "text-sm font-semibold text-white",
     method: "text-xs font-semibold text-[var(--color-ink)]",
     responded: "text-xs font-medium text-emerald-950",
     noResponse: "text-xs font-medium text-slate-700",
@@ -78,6 +81,7 @@ function ActivityNode({
     root: "text-sm font-bold",
     oldBranch: "text-lg font-bold",
     newBranch: "text-lg font-bold",
+    convertedBranch: "text-lg font-bold",
     method: "text-base font-bold",
     responded: "text-base font-bold",
     noResponse: "text-base font-bold",
@@ -91,6 +95,7 @@ function ActivityNode({
     root: "text-white",
     oldBranch: "text-white",
     newBranch: "text-white",
+    convertedBranch: "text-white",
     method: "text-[var(--color-ink)]",
     responded: "text-[var(--color-success)]",
     noResponse: "text-slate-700",
@@ -142,7 +147,7 @@ function ActivityBranch({ branch }: { branch: ActivityTreeBranch }) {
   return (
     <section className="min-w-0 rounded-2xl border border-[var(--color-border)] bg-[var(--color-panel)] p-3.5 shadow-sm" aria-label={`${getStatusLabel(branch.status)} Leads activity`}>
       <div>
-        <ActivityNode label={`${getStatusLabel(branch.status)} Leads`} count={branch.leadCount} kind={branch.status === "OLD" ? "oldBranch" : "newBranch"} href={buildActivityTreeHref({ status: branch.status, flow: "worked" })} />
+        <ActivityNode label={`${getStatusLabel(branch.status)} Leads`} count={branch.leadCount} kind={branch.status === "OLD" ? "oldBranch" : branch.status === "CONVERTED" ? "convertedBranch" : "newBranch"} href={buildActivityTreeHref({ status: branch.status, flow: "worked" })} />
       </div>
       <DescendantConnector parentX="50%" columns={2} />
       <div className="grid min-w-0 grid-cols-2">
@@ -203,15 +208,16 @@ export function SalesDashboardClient({ data }: { data: SalesDashboardData }) {
 
       {/* Section 2: Today's Activity */}
       <section>
-        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
             <h2 className="text-base font-semibold text-ink">Today&apos;s Activity</h2>
             <ActivityNode label="Worked Leads Today" count={data.workedLeadsToday} kind="root" href={buildActivityTreeHref({ flow: "worked" })} />
           </div>
+          {data.canExport && <MonthlyReportDownload />}
           <p className="w-full text-xs text-[var(--color-muted)]">Each lead is counted once in outcomes, even if contacted by both methods.</p>
         </div>
-        <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
-          {(["OLD", "NEW"] as const).map((status) => {
+        <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-3">
+          {(["OLD", "NEW", "CONVERTED"] as const).map((status) => {
             const branch = data.activityTree.find((item) => item.status === status);
             return branch ? <ActivityBranch key={status} branch={branch} /> : null;
           })}

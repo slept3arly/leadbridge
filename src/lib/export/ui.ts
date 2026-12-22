@@ -121,7 +121,7 @@ export function clearLeadExportFilters(selection: ExportWorkspaceSelection): Exp
 }
 
 export function getCurrentCsvHeaders(category: ExportCategoryId): string[] {
-  if (category === "reports") return [];
+  if (category === "reports" || category === "monthly-daily-activity") return [];
   const fields = EXPORT_FIELDS[category as keyof typeof LEGACY_EXPORT_COLUMNS];
   return LEGACY_EXPORT_COLUMNS[category as keyof typeof LEGACY_EXPORT_COLUMNS]
     .map((id) => fields.find((field) => field.id === id)?.header)

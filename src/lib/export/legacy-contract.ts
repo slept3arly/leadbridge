@@ -1,18 +1,19 @@
 /** Query keys accepted by the live GET /api/export compatibility route. */
 export const LEGACY_EXPORT_QUERY_PARAMETERS = {
   leads: [
-    "type", "status", "assignedUserId", "from", "to", "search", "source", "activityDate",
+    "type", "format", "status", "assignedUserId", "from", "to", "search", "source", "activityDate",
     "activityFrom", "activityTo", "activityAction", "activityResponse", "priority", "category",
     "activityInterest", "activityReason", "archived", "columns",
   ],
-  users: ["type", "columns", "search", "role", "active", "banned", "salesPrivilege", "designation", "from", "to"],
-  providers: ["type", "columns", "active", "sourceType"],
-  "sync-history": ["type", "from", "to", "connectorId", "status", "errorOutcome"],
-  reports: ["type", "from", "to", "source", "owner", "status"],
-  activities: ["type"],
-  "follow-ups": ["type"],
-  notes: ["type"],
-  connectors: ["type"],
+  users: ["type", "format", "columns", "search", "role", "active", "banned", "salesPrivilege", "designation", "from", "to"],
+  providers: ["type", "format", "columns", "active", "sourceType"],
+  "sync-history": ["type", "format", "from", "to", "connectorId", "status", "errorOutcome"],
+  reports: ["type", "format", "from", "to", "source", "owner", "status"],
+  "monthly-daily-activity": ["type", "format"],
+  activities: ["type", "format"],
+  "follow-ups": ["type", "format"],
+  notes: ["type", "format"],
+  connectors: ["type", "format"],
 } as const;
 
 /** Backward-compatible default field selections for GET /api/export. */

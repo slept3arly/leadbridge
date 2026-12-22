@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { leadExportFiltersSchema, providerExportFiltersSchema, syncHistoryExportFiltersSchema, userExportFiltersSchema } from "../src/lib/export/filters";
 import { resolveExportDateRange } from "../src/lib/export/dates";
 import { resolveLeadProjection, resolveSyncHistoryProjection, resolveUserProjection } from "../src/services/export/projections";
@@ -34,10 +36,20 @@ function encoded(where: object): string {
 
 test("server export authorization permits only category policy and rejects planned categories", () => {
   assert.doesNotThrow(() => authorizeExportCategory(admin, "users"));
+  assert.doesNotThrow(() => authorizeExportCategory(admin, "monthly-daily-activity"));
   assert.doesNotThrow(() => authorizeExportCategory(senior, "leads"));
   assert.throws(() => authorizeExportCategory(junior, "leads"), (error) => error instanceof ServiceError && error.status === 403);
   assert.throws(() => authorizeExportCategory(senior, "users"), (error) => error instanceof ServiceError && error.status === 403);
+  assert.doesNotThrow(() => authorizeExportCategory(senior, "monthly-daily-activity"));
+  assert.doesNotThrow(() => authorizeExportCategory({ id: "sales-manager", role: "SALES", salesPrivilege: "MANAGER" }, "monthly-daily-activity"));
+  assert.throws(() => authorizeExportCategory(junior, "monthly-daily-activity"), (error) => error instanceof ServiceError && error.status === 403);
   assert.throws(() => authorizeExportCategory(admin, "activities"), (error) => error instanceof ServiceError && error.status === 404);
+});
+
+test("monthly activity query joins the mapped PostgreSQL users table", () => {
+  const source = readFileSync(join(process.cwd(), "src/services/export/query.service.ts"), "utf8");
+  assert.match(source, /INNER JOIN "users" owner/);
+  assert.doesNotMatch(source, /INNER JOIN "User" owner/);
 });
 
 test("lead scope is server-owned and cannot be widened with client assignees", () => {

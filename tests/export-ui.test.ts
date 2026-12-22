@@ -25,8 +25,9 @@ const senior = { id: "sales-1", role: "SALES" as const, salesPrivilege: "SENIOR"
 const junior = { id: "junior-1", role: "SALES" as const, salesPrivilege: "JUNIOR" as const };
 
 test("workspace category availability follows the server export policy and live registry", () => {
-  assert.deepEqual(getAvailableExportCategories(admin).map(({ id }) => id), ["leads", "users", "providers", "sync-history", "reports"]);
-  assert.deepEqual(getAvailableExportCategories(senior).map(({ id }) => id), ["leads"]);
+  assert.deepEqual(getAvailableExportCategories(admin).map(({ id }) => id), ["leads", "users", "providers", "sync-history", "reports", "monthly-daily-activity"]);
+  assert.deepEqual(getAvailableExportCategories(senior).map(({ id }) => id), ["leads", "monthly-daily-activity"]);
+  assert.deepEqual(getAvailableExportCategories({ id: "manager", role: "SALES", salesPrivilege: "MANAGER" }).map(({ id }) => id), ["leads", "monthly-daily-activity"]);
   assert.deepEqual(getAvailableExportCategories(junior), []);
 });
 
@@ -51,6 +52,10 @@ test("category reset clears prior selections and CSV headers use the shared lega
   assert.deepEqual(getCurrentCsvHeaders("leads"), ["S.No.", "Name", "Company", "Phone", "Status", "City", "District", "State", "Source"]);
   assert.deepEqual(getCurrentCsvHeaders("users"), ["Name", "Email", "Role", "Active", "Employee Code", "Designation", "Phone", "Created At"]);
   assert.deepEqual(getCurrentCsvHeaders("reports"), []);
+  assert.deepEqual(getCurrentCsvHeaders("monthly-daily-activity"), []);
+  const dailyQuery = buildExportQuery("monthly-daily-activity", createDefaultExportSelection("monthly-daily-activity"), admin, now);
+  assert.equal(dailyQuery.ok, true);
+  if (dailyQuery.ok) assert.equal(dailyQuery.params.toString(), "type=monthly-daily-activity");
 });
 
 test("lead filters serialize only accepted parameters and Sales cannot select another owner", () => {
@@ -137,6 +142,19 @@ test("empty Selected Filters uses a neutral chip without a remove control or ext
   assert.match(source, /rounded-full border border-\[var\(--color-border\)\] bg-white px-2\.5 py-1 text-xs[^>]*>No filters selected<\/span>/);
   assert.doesNotMatch(source, /Deleted leads are always excluded\./);
   assert.doesNotMatch(source, /No filters selected\. Deleted leads are always excluded\./);
+});
+
+test("Sales monthly report has one XLSX-only button and keeps its gated dashboard placement", () => {
+  const download = readFileSync("src/components/sales/monthly-report-download.tsx", "utf8");
+  const dashboard = readFileSync("src/components/sales/sales-dashboard-client.tsx", "utf8");
+  assert.equal(download.match(/<button\b/g)?.length, 1);
+  assert.match(download, /Monthly Report/);
+  assert.doesNotMatch(download, /Monthly CSV|Monthly XLSX/);
+  assert.match(download, /type=monthly-daily-activity&format=xlsx/);
+  assert.match(download, /responseFilename\.toLowerCase\(\)\.endsWith\("\.xlsx"\)/);
+  assert.match(download, /disabled=\{loading\}/);
+  assert.match(download, /role="alert"/);
+  assert.match(dashboard, /data\.canExport\s*&&\s*<MonthlyReportDownload\s*\/>/);
 });
 
 test("count preview ignores stale responses after a newer request is issued", () => {

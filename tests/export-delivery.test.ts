@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { escapeCsv } from "../src/lib/csv";
 import { exportOperationLogSchema } from "../src/lib/export/output";
-import { EXPORT_CSV_HEADERS, getExportCsvHeaders, serializeLeadCsvRow, serializeProviderCsvRow, serializeSyncRunCsvRow, serializeUserCsvRow } from "../src/services/export/csv-serialization";
+import { EXPORT_CSV_HEADERS, MONTHLY_DAILY_ACTIVITY_CSV_HEADERS, getExportCsvHeaders, serializeLeadCsvRow, serializeMonthlyDailyActivityCsvRecords, serializeProviderCsvRow, serializeSyncRunCsvRow, serializeUserCsvRow } from "../src/services/export/csv-serialization";
 import { createCsvByteStream, type CsvExportRecord, type ExportStreamSummary } from "../src/services/export/csv-stream";
 import { ExportDeadline, awaitBeforeDeadline } from "../src/services/export/deadline";
 import { assertExportRowLimit } from "../src/services/export/limits";
@@ -11,6 +11,9 @@ import { EXPORT_FIELDS, getDefaultExportColumns } from "../src/lib/export/fields
 import { LEGACY_EXPORT_COLUMNS } from "../src/lib/export/legacy-contract";
 import { sanitizeSyncErrorDiagnostic } from "../src/lib/sync-error";
 import { serializeLeadCsvRecords } from "../src/services/export/csv-serialization";
+import { MONTHLY_DAILY_ACTIVITY_EXPORT_SCHEMA, toMonthlyDailyActivityExportRows } from "../src/lib/export/monthly-daily-activity-schema";
+import { generateXlsx } from "../src/services/export/xlsx-generator";
+import ExcelJS from "exceljs";
 
 async function* source(records: CsvExportRecord[], onYield?: (index: number) => void): AsyncGenerator<CsvExportRecord> {
   try {
@@ -99,6 +102,121 @@ test("all live CSV categories have deterministic legacy headers and Product/Erro
     errorMessage: "Request failed: password=hunter2; Authorization: Bearer abc123; postgres://user:pass@db.local/app",
   }));
   assert.equal(withError.at(-1), "Request failed: password=[REDACTED]; Authorization: [REDACTED]; [REDACTED CONNECTION STRING]");
+});
+
+test("Monthly Daily Activity CSV fixes the requested column order, sequential numbers, numeric cells, and formula safety", async () => {
+  assert.deepEqual(MONTHLY_DAILY_ACTIVITY_CSV_HEADERS, [
+    "S.No.", "Date", "Worked Leads Today", "New Lead - Follow-up", "New Lead - Created",
+    "Detail Shared - Old", "Detail Shared - New", "Detail Shared - Total",
+    "Positive - Old", "Positive - New", "Positive - Total",
+    "Ordered - Old", "Ordered - New", "Ordered - Total",
+  ]);
+  const records: CsvExportRecord[] = [];
+  for await (const record of serializeMonthlyDailyActivityCsvRecords([
+    {
+      date: "=1+1", workedLeadsToday: 4, newLeadFollowUp: 1, newLeadCreated: 2,
+      detailSharedOld: 1, detailSharedNew: 2, detailSharedTotal: 3,
+      positiveOld: 0, positiveNew: 1, positiveTotal: 1,
+      orderedOld: 0, orderedNew: 0, orderedTotal: 0,
+    },
+    {
+      date: "2026-12-02", workedLeadsToday: 0, newLeadFollowUp: 0, newLeadCreated: 0,
+      detailSharedOld: 0, detailSharedNew: 0, detailSharedTotal: 0,
+      positiveOld: 0, positiveNew: 0, positiveTotal: 0,
+      orderedOld: 0, orderedNew: 0, orderedTotal: 0,
+    },
+  ])) records.push(record);
+  assert.equal(records[0]?.dataRows, 0);
+  assert.deepEqual(parseCsvRow(records[0]!.csv), [...MONTHLY_DAILY_ACTIVITY_CSV_HEADERS]);
+  assert.deepEqual(parseCsvRow(records[1]!.csv), ["1", "'=1+1", "4", "1", "2", "1", "2", "3", "0", "1", "1", "0", "0", "0"]);
+  assert.deepEqual(parseCsvRow(records[2]!.csv).slice(0, 2), ["2", "2026-12-02"]);
+});
+
+test("Monthly Daily Activity XLSX has grouped headers, frozen rows, numeric metrics, and CSV data parity", async () => {
+  const rows = [
+    {
+      date: "2026-12-01", workedLeadsToday: 4, newLeadFollowUp: 1, newLeadCreated: 2,
+      detailSharedOld: 1, detailSharedNew: 2, detailSharedTotal: 3,
+      positiveOld: 0, positiveNew: 1, positiveTotal: 1,
+      orderedOld: 0, orderedNew: 0, orderedTotal: 0,
+    },
+    {
+      date: "2026-12-02", workedLeadsToday: 0, newLeadFollowUp: 0, newLeadCreated: 0,
+      detailSharedOld: 0, detailSharedNew: 0, detailSharedTotal: 0,
+      positiveOld: 0, positiveNew: 0, positiveTotal: 0,
+      orderedOld: 0, orderedNew: 0, orderedTotal: 0,
+    },
+  ];
+  const xlsx = await generateXlsx(MONTHLY_DAILY_ACTIVITY_EXPORT_SCHEMA, toMonthlyDailyActivityExportRows(rows));
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(Buffer.from(xlsx) as unknown as Parameters<typeof workbook.xlsx.load>[0]);
+  const worksheet = workbook.getWorksheet("Monthly Activity")!;
+
+  assert.equal(worksheet.columnCount, 14);
+  assert.equal(worksheet.getRow(3).cellCount, 14);
+  assert.equal(worksheet.getCell("A1").value, "S.No.");
+  assert.equal(worksheet.getCell("B1").value, "Date");
+  assert.equal(worksheet.getCell("C1").value, "Worked Leads Today");
+  assert.equal(worksheet.getCell("D1").value, "New Lead");
+  assert.equal(worksheet.getCell("D2").value, "Follow-up");
+  assert.equal(worksheet.getCell("E2").value, "Created");
+  assert.equal(worksheet.getCell("F1").value, "Detail Shared");
+  assert.equal(worksheet.getCell("F2").value, "Old");
+  assert.equal(worksheet.getCell("G2").value, "New");
+  assert.equal(worksheet.getCell("H2").value, "Total");
+  assert.equal(worksheet.getCell("I1").value, "Positive");
+  assert.equal(worksheet.getCell("I2").value, "Old");
+  assert.equal(worksheet.getCell("J2").value, "New");
+  assert.equal(worksheet.getCell("K2").value, "Total");
+  assert.equal(worksheet.getCell("L1").value, "Ordered");
+  assert.equal(worksheet.getCell("L2").value, "Old");
+  assert.equal(worksheet.getCell("M2").value, "New");
+  assert.equal(worksheet.getCell("N2").value, "Total");
+  assert.equal(worksheet.getCell("A1").isMerged, true);
+  assert.equal(worksheet.getCell("A2").master.address, "A1");
+  assert.equal(worksheet.getCell("B2").master.address, "B1");
+  assert.equal(worksheet.getCell("C2").master.address, "C1");
+  assert.equal(worksheet.getCell("D1").isMerged, true);
+  assert.equal(worksheet.getCell("E1").master.address, "D1");
+  assert.equal(worksheet.getCell("F1").isMerged, true);
+  assert.equal(worksheet.getCell("H1").master.address, "F1");
+  assert.equal(worksheet.getCell("K1").master.address, "I1");
+  assert.equal(worksheet.getCell("N1").master.address, "L1");
+  assert.deepEqual([...(worksheet.model.merges ?? [])].sort(), ["A1:A2", "B1:B2", "C1:C2", "D1:E1", "F1:H1", "I1:K1", "L1:N1"]);
+  assert.equal(worksheet.views[0]?.state, "frozen");
+  assert.equal(worksheet.views[0]?.xSplit, 0);
+  assert.equal(worksheet.views[0]?.ySplit, 2);
+  assert.equal(worksheet.views[0]?.topLeftCell, "A3");
+
+  assert.equal(worksheet.getCell("A3").value, 1);
+  assert.equal(worksheet.getCell("A3").type, ExcelJS.ValueType.Number);
+  assert.equal(worksheet.getCell("B3").value instanceof Date, true);
+  assert.equal((worksheet.getCell("B3").value as Date).toISOString(), "2026-12-01T00:00:00.000Z");
+  assert.equal(worksheet.getCell("C3").value, 4);
+  assert.equal(worksheet.getCell("D3").value, 1);
+  assert.equal(worksheet.getCell("N3").value, 0);
+  assert.equal(worksheet.getCell("F3").value as number + (worksheet.getCell("G3").value as number), worksheet.getCell("H3").value);
+  assert.equal(worksheet.getCell("I3").value as number + (worksheet.getCell("J3").value as number), worksheet.getCell("K3").value);
+  assert.equal(worksheet.getCell("L3").value as number + (worksheet.getCell("M3").value as number), worksheet.getCell("N3").value);
+  assert.equal(worksheet.getCell("A4").value, 2);
+  assert.equal(worksheet.getCell("C4").value, 0);
+
+  const csvRecords: CsvExportRecord[] = [];
+  for await (const record of serializeMonthlyDailyActivityCsvRecords(rows)) csvRecords.push(record);
+  const csvValues = parseCsvRow(csvRecords[1]!.csv).map((value, index) => index === 1 ? new Date(`${value}T00:00:00.000Z`).toISOString() : Number(value));
+  const xlsxValues = Array.from({ length: 14 }, (_, index) => worksheet.getCell(3, index + 1).value).map((value, index) => index === 1 ? (value as Date).toISOString() : value);
+  assert.deepEqual(xlsxValues, csvValues);
+
+  const multiSheetBytes = await generateXlsx({
+    ...MONTHLY_DAILY_ACTIVITY_EXPORT_SCHEMA,
+    worksheets: [
+      { name: "Daily", columns: MONTHLY_DAILY_ACTIVITY_EXPORT_SCHEMA.columns, freezeHeaderRows: 2 },
+      { name: "Summary", columns: MONTHLY_DAILY_ACTIVITY_EXPORT_SCHEMA.columns.slice(0, 3) },
+    ],
+  }, toMonthlyDailyActivityExportRows(rows));
+  const multiSheetWorkbook = new ExcelJS.Workbook();
+  await multiSheetWorkbook.xlsx.load(Buffer.from(multiSheetBytes) as unknown as Parameters<typeof multiSheetWorkbook.xlsx.load>[0]);
+  assert.deepEqual(multiSheetWorkbook.worksheets.map(({ name }) => name), ["Daily", "Summary"]);
 });
 
 test("Leads S.No. begins at one and stays sequential across streamed query batches", async () => {

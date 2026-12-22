@@ -3,7 +3,7 @@ import { exportFiltersByCategory } from "@/lib/export/filters";
 import { EXPORT_CATEGORIES, EXPORT_CATEGORY_IDS, type ExportCategoryId } from "@/lib/export/registry";
 import { resolveExportColumns } from "@/lib/export/fields";
 
-export const EXPORT_FORMATS = ["csv"] as const;
+export const EXPORT_FORMATS = ["csv", "xlsx"] as const;
 export const exportFormatSchema = z.enum(EXPORT_FORMATS);
 export type ExportFormat = z.infer<typeof exportFormatSchema>;
 
@@ -18,6 +18,9 @@ function exportRequestVariant<C extends ExportCategoryId>(category: C) {
     format: exportFormatSchema.default("csv"),
   }).strict().superRefine((request, ctx) => {
     const definition = EXPORT_CATEGORIES[category];
+    if (request.format === "xlsx" && category !== "monthly-daily-activity") {
+      ctx.addIssue({ code: "custom", path: ["format"], message: "XLSX is currently available only for the Monthly Daily Activity Report." });
+    }
     if (!definition.columnSelection && request.columns) {
       ctx.addIssue({ code: "custom", path: ["columns"], message: "Column selection is not supported for this category." });
       return;
@@ -42,6 +45,7 @@ const rawExportDownloadRequestSchema = z.discriminatedUnion("category", [
   exportRequestVariant("connectors"),
   exportRequestVariant("sync-history"),
   exportRequestVariant("reports"),
+  exportRequestVariant("monthly-daily-activity"),
 ]);
 
 export const exportDownloadRequestSchema = rawExportDownloadRequestSchema.transform((request) => {
@@ -74,6 +78,7 @@ export const exportPreviewRequestSchema = z.discriminatedUnion("category", [
   previewRequestVariant("connectors"),
   previewRequestVariant("sync-history"),
   previewRequestVariant("reports"),
+  previewRequestVariant("monthly-daily-activity"),
 ]);
 
 export type ExportPreviewRequest = z.infer<typeof exportPreviewRequestSchema>;
@@ -95,6 +100,7 @@ export const exportCountRequestSchema = z.discriminatedUnion("category", [
   countRequestVariant("connectors"),
   countRequestVariant("sync-history"),
   countRequestVariant("reports"),
+  countRequestVariant("monthly-daily-activity"),
 ]);
 
 export type ExportCountRequest = z.infer<typeof exportCountRequestSchema>;

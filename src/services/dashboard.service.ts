@@ -311,7 +311,7 @@ export class DashboardService {
           AND event."occurredAt" >= ${startOfToday}
       `,
       prisma.$queryRaw<SalesActivityTreeRow[]>`
-        ${todayActivityTreeCtes({ startOfToday, startOfTomorrow, assignedUserId: userId })},
+        ${todayActivityTreeCtes({ startOfToday, startOfTomorrow, assignedUserId: userId, statuses: ["NEW", "OLD", "CONVERTED"] })},
         root_counts AS (
           SELECT
             "leadStatus",
@@ -334,7 +334,7 @@ export class DashboardService {
           FROM contact_events
           GROUP BY "leadStatus"
         ),
-        statuses("leadStatus") AS (VALUES ('NEW'), ('OLD'))
+        statuses("leadStatus") AS (VALUES ('NEW'), ('OLD'), ('CONVERTED'))
         SELECT
           statuses."leadStatus" AS "leadStatus",
           COALESCE(root_counts."leadCount", 0) AS "leadCount",
@@ -363,7 +363,7 @@ export class DashboardService {
     const noResponse = Number(activityMetricsRow?.noResponse ?? BigInt(0));
     const positive = Number(activityMetricsRow?.positive ?? BigInt(0));
     const notInterested = Number(activityMetricsRow?.notInterested ?? BigInt(0));
-    const activityTree = (["NEW", "OLD"] as const).map((status) => {
+    const activityTree = (["NEW", "OLD", "CONVERTED"] as const).map((status) => {
       const row = activityTreeRows.find((item) => item.leadStatus === status);
       return {
         status,

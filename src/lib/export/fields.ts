@@ -1,5 +1,6 @@
 export type ExportValueKind = "text" | "enum" | "boolean" | "number" | "date" | "date-time";
 export type ExportSensitivity = "business" | "personal" | "operational" | "sensitive";
+export type ExportSpreadsheetPresentation = { width?: number; group?: { id: string; label: string; subheader: string } };
 
 export type ExportFieldDefinition = {
   id: string;
@@ -13,6 +14,7 @@ export type ExportFieldDefinition = {
   relationProjection?: string;
   nullRepresentation: "empty";
   representation?: string;
+  spreadsheet?: ExportSpreadsheetPresentation;
 };
 
 const field = <Id extends string>(
@@ -22,7 +24,7 @@ const field = <Id extends string>(
   kind: ExportValueKind,
   sensitivity: ExportSensitivity,
   defaultSelected: boolean,
-  options: Partial<Pick<ExportFieldDefinition, "selectable" | "mandatory" | "relationProjection" | "representation">> = {},
+  options: Partial<Pick<ExportFieldDefinition, "selectable" | "mandatory" | "relationProjection" | "representation" | "spreadsheet">> = {},
 ): ExportFieldDefinition & { readonly id: Id } => ({
   id,
   header,
@@ -178,6 +180,22 @@ export const EXPORT_FIELDS = {
     field("owners", "Owner Totals", "Lead.assignedUser aggregate", "number", "business", true, { selectable: false }),
     field("trends", "Monthly Trends", "Lead.createdAt aggregate", "number", "business", true, { selectable: false }),
     field("activity", "Activity Totals", "ActivityEntry aggregate", "number", "business", true, { selectable: false }),
+  ],
+  "monthly-daily-activity": [
+    field("serialNumber", "S.No.", "Generated sequential row number", "number", "operational", true, { selectable: false, spreadsheet: { width: 9 } }),
+    field("date", "Date", "UTC calendar date", "date", "operational", true, { selectable: false, spreadsheet: { width: 14 } }),
+    field("workedLeadsToday", "Worked Leads Today", "Distinct qualifying leads worked on date", "number", "business", true, { selectable: false, spreadsheet: { width: 20 } }),
+    field("newLeadFollowUp", "New Lead - Follow-up", "Distinct current New leads with follow-up completion interaction", "number", "business", true, { selectable: false, spreadsheet: { width: 15, group: { id: "newLead", label: "New Lead", subheader: "Follow-up" } } }),
+    field("newLeadCreated", "New Lead - Created", "Current New leads created on date", "number", "business", true, { selectable: false, spreadsheet: { width: 15, group: { id: "newLead", label: "New Lead", subheader: "Created" } } }),
+    field("detailSharedOld", "Detail Shared - Old", "Distinct Old leads with latest successful Detail Shared outcome", "number", "business", true, { selectable: false, spreadsheet: { width: 12, group: { id: "detailShared", label: "Detail Shared", subheader: "Old" } } }),
+    field("detailSharedNew", "Detail Shared - New", "Distinct New leads with latest successful Detail Shared outcome", "number", "business", true, { selectable: false, spreadsheet: { width: 12, group: { id: "detailShared", label: "Detail Shared", subheader: "New" } } }),
+    field("detailSharedTotal", "Detail Shared - Total", "Detail Shared Old plus New", "number", "business", true, { selectable: false, spreadsheet: { width: 13, group: { id: "detailShared", label: "Detail Shared", subheader: "Total" } } }),
+    field("positiveOld", "Positive - Old", "Distinct Old leads with latest successful Positive outcome", "number", "business", true, { selectable: false, spreadsheet: { width: 12, group: { id: "positive", label: "Positive", subheader: "Old" } } }),
+    field("positiveNew", "Positive - New", "Distinct New leads with latest successful Positive outcome", "number", "business", true, { selectable: false, spreadsheet: { width: 12, group: { id: "positive", label: "Positive", subheader: "New" } } }),
+    field("positiveTotal", "Positive - Total", "Positive Old plus New", "number", "business", true, { selectable: false, spreadsheet: { width: 13, group: { id: "positive", label: "Positive", subheader: "Total" } } }),
+    field("orderedOld", "Ordered - Old", "Distinct Old leads with latest successful Ordered outcome", "number", "business", true, { selectable: false, spreadsheet: { width: 12, group: { id: "ordered", label: "Ordered", subheader: "Old" } } }),
+    field("orderedNew", "Ordered - New", "Distinct New leads with latest successful Ordered outcome", "number", "business", true, { selectable: false, spreadsheet: { width: 12, group: { id: "ordered", label: "Ordered", subheader: "New" } } }),
+    field("orderedTotal", "Ordered - Total", "Ordered Old plus New", "number", "business", true, { selectable: false, spreadsheet: { width: 13, group: { id: "ordered", label: "Ordered", subheader: "Total" } } }),
   ],
 } as const satisfies Record<string, readonly ExportFieldDefinition[]>;
 

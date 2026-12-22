@@ -19,6 +19,7 @@ import {
   getExportCsvHeaders,
   serializeCsvBlankLine,
   serializeLeadCsvRecords,
+  serializeMonthlyDailyActivityCsvRecords,
   serializeProviderCsvRow,
   serializeReportCsvRow,
   serializeSyncRunCsvRow,
@@ -135,6 +136,11 @@ export class ExportService {
       yield csv(["This Month", activity.thisMonth, "", "", ""]);
     };
     return { count: outputRows, records: records() };
+  }
+
+  async openMonthlyDailyActivity(actor: ExportActor, signal: AbortSignal) {
+    const result = await exportQueryService.openMonthlyDailyActivity(actor, signal);
+    return { count: result.count, rows: result.rows, records: serializeMonthlyDailyActivityCsvRecords(result.rows) };
   }
 }
 

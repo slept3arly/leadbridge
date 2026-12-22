@@ -90,8 +90,9 @@ test("unified sales dashboard activity counts unique leads across methods and fl
     ]);
 
     const dashboard = await dashboardService.sales(salesId);
-    const branch = (status: "NEW" | "OLD") => dashboard.activityTree.find((item) => item.status === status)!;
-    assert.equal(dashboard.workedLeadsToday, 6);
+    const branch = (status: "NEW" | "OLD" | "CONVERTED") => dashboard.activityTree.find((item) => item.status === status)!;
+    assert.deepEqual(dashboard.activityTree.map(({ status }) => status), ["NEW", "OLD", "CONVERTED"]);
+    assert.equal(dashboard.workedLeadsToday, 7);
     assert.equal(branch("NEW").leadCount, 5);
     assert.equal(branch("OLD").leadCount, 1);
     assert.deepEqual(branch("NEW"), {
@@ -104,13 +105,18 @@ test("unified sales dashboard activity counts unique leads across methods and fl
       respondedCount: 1, noResponseCount: 0, interestedCount: 0,
       notInterestedCount: 1, detailSharedCount: 0, positiveCount: 0, orderedCount: 0,
     });
+    assert.deepEqual(branch("CONVERTED"), {
+      status: "CONVERTED", leadCount: 1, callCount: 1, whatsappCount: 0,
+      respondedCount: 1, noResponseCount: 0, interestedCount: 1,
+      notInterestedCount: 0, detailSharedCount: 0, positiveCount: 1, orderedCount: 0,
+    });
 
     const listIds = async (filter: string) => {
       const result = await leadService.listPage(parseListQuery(new URLSearchParams(filter)), { id: salesId, role: "SALES" });
       return result.data.map(({ id }) => id).sort();
     };
     const newLeadIds = [newLeadA, newLeadB, newLeadC, newLeadD, newLeadE].sort();
-    assert.deepEqual(await listIds("filter.activityDate=today&filter.activityFlow=worked"), [...newLeadIds, oldLead].sort());
+    assert.deepEqual(await listIds("filter.activityDate=today&filter.activityFlow=worked"), [...newLeadIds, oldLead, otherStatusLead].sort());
     assert.deepEqual(await listIds("filter.activityDate=today&filter.status=NEW&filter.activityFlow=worked"), newLeadIds);
     assert.deepEqual(await listIds("filter.activityDate=today&filter.status=NEW&filter.activityAction=CALL&filter.activityFlow=call"), newLeadIds);
     assert.deepEqual(await listIds("filter.activityDate=today&filter.status=NEW&filter.activityAction=WHATSAPP&filter.activityFlow=whatsapp"), [newLeadA]);
@@ -122,6 +128,7 @@ test("unified sales dashboard activity counts unique leads across methods and fl
     assert.deepEqual(await listIds("filter.activityDate=today&filter.status=NEW&filter.activityFlow=ordered"), [newLeadE]);
     assert.deepEqual(await listIds("filter.activityDate=today&filter.status=NEW&filter.activityFlow=ordered&filter.activityAction=WHATSAPP"), [newLeadE]);
     assert.deepEqual(await listIds("filter.activityDate=today&filter.status=OLD&filter.activityFlow=not-interested"), [oldLead]);
+    assert.deepEqual(await listIds("filter.activityDate=today&filter.status=CONVERTED&filter.activityFlow=worked"), [otherStatusLead]);
   } finally {
     if (leadIds.length) await prisma.lead.deleteMany({ where: { id: { in: leadIds } } });
     await prisma.user.deleteMany({ where: { id: { in: [salesId, otherSalesId] } } });

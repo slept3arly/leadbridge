@@ -303,7 +303,7 @@ export class LeadService {
         ${todayActivityTreeCtes({
           startOfToday,
           startOfTomorrow,
-          ...(actor?.role === "SALES" ? { assignedUserId: actor.id } : {}),
+          ...(actor?.role === "SALES" ? { assignedUserId: actor.id, statuses: ["NEW", "OLD", "CONVERTED"] as const } : {}),
         })}
         SELECT "leadId"
         FROM lead_flow

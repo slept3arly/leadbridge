@@ -55,10 +55,13 @@ export const GET = withApiAuthorization(["ADMIN", "SALES"], async (request, _con
       case "reports":
         count = (await exportQueryService.countReports(session.user, parseLegacyReportExport(params).filters)).count;
         break;
+      case "monthly-daily-activity":
+        count = exportQueryService.countMonthlyDailyActivity(session.user);
+        break;
       default:
         throw new ServiceError(`Export category '${type}' is not available yet.`, 404);
     }
-    return Response.json({ category: type, count, ...(type === "reports" ? { countLabel: "matching leads summarized" } : {}) }, {
+    return Response.json({ category: type, count, ...(type === "reports" ? { countLabel: "matching leads summarized" } : type === "monthly-daily-activity" ? { countLabel: "daily rows" } : {}) }, {
       headers: { "Cache-Control": "private, no-store" },
     });
   } catch (error) {

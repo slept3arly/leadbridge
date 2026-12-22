@@ -2,6 +2,8 @@ import { toCsvRow, type CsvCellKind } from "@/lib/csv";
 import { EXPORT_FIELDS, getDefaultExportColumns, resolveExportColumns } from "@/lib/export/fields";
 import { sanitizeSyncErrorDiagnostic } from "@/lib/sync-error";
 import { ExportDeliveryError, type CsvExportRecord } from "@/services/export/csv-stream";
+import type { MonthlyDailyActivityRow } from "@/lib/export/monthly-daily-activity";
+import { MONTHLY_DAILY_ACTIVITY_EXPORT_SCHEMA, toMonthlyDailyActivityExportRows } from "@/lib/export/monthly-daily-activity-schema";
 
 export function getExportCsvHeaders(category: "leads" | "users" | "providers", requested?: readonly string[]): string[] {
   const columns = resolveExportColumns(category, requested);
@@ -15,6 +17,17 @@ export const EXPORT_CSV_HEADERS = {
   providers: getExportCsvHeaders("providers", getDefaultExportColumns("providers")),
   "sync-history": ["Run ID", "Connector", "Type", "Status", "Started At", "Completed At", "Records Seen", "Created", "Updated", "Skipped", "Error"],
 } as const;
+
+export const MONTHLY_DAILY_ACTIVITY_CSV_HEADERS = MONTHLY_DAILY_ACTIVITY_EXPORT_SCHEMA.columns.map(({ header }) => header);
+
+export async function* serializeMonthlyDailyActivityCsvRecords(
+  rows: readonly MonthlyDailyActivityRow[],
+): AsyncGenerator<CsvExportRecord> {
+  yield { csv: serialize(MONTHLY_DAILY_ACTIVITY_CSV_HEADERS), dataRows: 0 };
+  for (const row of toMonthlyDailyActivityExportRows(rows)) {
+    yield { csv: serialize(MONTHLY_DAILY_ACTIVITY_EXPORT_SCHEMA.columns.map((column, index) => column.value(row, index))) };
+  }
+}
 
 function serialize(values: unknown[], kinds?: readonly CsvCellKind[]): string {
   try {

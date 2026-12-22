@@ -6,11 +6,13 @@ export function todayActivityTreeCtes({
   startOfTomorrow,
   assignedUserId,
   assignedUserIds,
+  statuses = ["NEW", "OLD"],
 }: {
   startOfToday: Date;
   startOfTomorrow: Date;
   assignedUserId?: string;
   assignedUserIds?: string[];
+  statuses?: readonly ("NEW" | "OLD" | "CONVERTED")[];
 }) {
   const salesScope = assignedUserId
     ? Prisma.sql`AND lead."assignedUserId" = ${assignedUserId}`
@@ -35,7 +37,7 @@ export function todayActivityTreeCtes({
       INNER JOIN "Lead" lead ON lead."id" = event."leadId"
       WHERE lead."isDeleted" = false
         AND lead."isArchived" = false
-        AND lead."status" IN ('NEW', 'OLD')
+        AND lead."status"::text IN (${Prisma.join(statuses)})
         ${salesScope}
         AND event."type" = 'INTERACTION'
         AND event."occurredAt" >= ${startOfToday}

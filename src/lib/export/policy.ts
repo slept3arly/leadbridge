@@ -10,7 +10,8 @@ export type ExportScopePolicy =
   | "ORGANIZATION_PROVIDERS"
   | "SAFE_CONNECTOR_METADATA"
   | "ORGANIZATION_SYNC_RUNS"
-  | "ORGANIZATION_REPORT_AGGREGATES";
+  | "ORGANIZATION_REPORT_AGGREGATES"
+  | "ORGANIZATION_DAILY_ACTIVITY_REPORT";
 
 export type ExportAuthorization = {
   admin: true;
@@ -44,6 +45,7 @@ export const EXPORT_AUTHORIZATION = {
   connectors: { admin: true, sales: "DENIED", scope: "SAFE_CONNECTOR_METADATA" },
   "sync-history": { admin: true, sales: "DENIED", scope: "ORGANIZATION_SYNC_RUNS" },
   reports: { admin: true, sales: "DENIED", scope: "ORGANIZATION_REPORT_AGGREGATES" },
+  "monthly-daily-activity": { admin: true, sales: { permission: Permission.EXPORT_LEADS, privileges: ["SENIOR", "MANAGER"] }, scope: "ORGANIZATION_DAILY_ACTIVITY_REPORT" },
 } as const satisfies Record<string, ExportAuthorization>;
 
 export type ExportCategoryPolicyId = keyof typeof EXPORT_AUTHORIZATION;

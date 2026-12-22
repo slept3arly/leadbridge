@@ -3,12 +3,15 @@ import { Prisma } from "@/generated/prisma/client";
 import { z } from "zod";
 import type { ExportActor } from "@/lib/export/policy";
 import {
+  monthlyDailyActivityExportFiltersSchema,
   leadExportFiltersSchema,
   providerExportFiltersSchema,
   reportExportFiltersSchema,
   syncHistoryExportFiltersSchema,
   userExportFiltersSchema,
 } from "@/lib/export/filters";
+import { getMonthlyDailyActivityDateRange, type MonthlyDailyActivityRow } from "@/lib/export/monthly-daily-activity";
+import { SUCCESSFUL_ACTIVITY_RESPONSE_VALUES } from "@/lib/activity-options";
 import {
   buildLeadExportCursorWhere,
   buildLeadExportWhere,
@@ -169,6 +172,134 @@ export class ExportQueryService {
     const filters = this.validateReports(actor, input);
     const count = await this.run((tx) => tx.lead.count({ where: buildReportLeadWhere(filters) }));
     return { count, filters };
+  }
+
+  async openMonthlyDailyActivity(actor: ExportActor, signal?: AbortSignal, now = new Date()) {
+    authorizeExportCategory(actor, "monthly-daily-activity");
+    parseRequest(monthlyDailyActivityExportFiltersSchema, {});
+    const range = getMonthlyDailyActivityDateRange(now);
+    const rows = await this.run((tx) => tx.$queryRaw<Array<{
+      date: string;
+      workedLeadsToday: bigint;
+      newLeadFollowUp: bigint;
+      newLeadCreated: bigint;
+      detailSharedOld: bigint;
+      detailSharedNew: bigint;
+      positiveOld: bigint;
+      positiveNew: bigint;
+      orderedOld: bigint;
+      orderedNew: bigint;
+    }>>`
+      WITH days AS (
+        SELECT ${range.from}::timestamptz + (offset_day * INTERVAL '1 day') AS "dayStart"
+        FROM generate_series(0, ${range.rowCount - 1}) AS generated(offset_day)
+      ), eligible_leads AS (
+        SELECT lead."id", lead."status"::text AS "status", lead."createdAt"
+        FROM "Lead" lead
+        INNER JOIN "users" owner ON owner."id" = lead."assignedUserId"
+          AND owner."role" = 'SALES' AND owner."isDeleted" = false
+        WHERE lead."isDeleted" = false
+          AND lead."isArchived" = false
+          AND lead."status" IN ('NEW', 'OLD')
+          AND (${actor.role === "ADMIN"} OR (${actor.salesPrivilege === "MANAGER"} AND owner."managerId" = ${actor.id} AND owner."salesPrivilege" IN ('JUNIOR', 'SENIOR')) OR (${actor.salesPrivilege === "SENIOR"} AND owner."id" = ${actor.id}))
+      ), contact_entries AS (
+        SELECT
+          days."dayStart",
+          lead."id" AS "leadId",
+          lead."status",
+          event."occurredAt",
+          entry."id" AS "entryId",
+          entry."createdAt" AS "entryCreatedAt",
+          entry."response"::text AS "response",
+          entry."interest"::text AS "interest",
+          EXISTS (
+            SELECT 1
+            FROM "ActivityEntry" follow_up_entry
+            WHERE follow_up_entry."eventId" = event."id"
+              AND follow_up_entry."type" = 'FOLLOW_UP_COMPLETED'
+              AND follow_up_entry."followUpId" IS NOT NULL
+          ) AS "followUpInteraction"
+        FROM days
+        INNER JOIN "ActivityEvent" event
+          ON event."occurredAt" >= days."dayStart"
+          AND event."occurredAt" < days."dayStart" + INTERVAL '1 day'
+          AND event."type" = 'INTERACTION'
+        INNER JOIN "ActivityEntry" entry ON entry."eventId" = event."id"
+          AND entry."type" IN ('CALL', 'WHATSAPP')
+          AND entry."action" IN ('CALL', 'WHATSAPP')
+          AND entry."type"::text = entry."action"::text
+          AND entry."response" IS NOT NULL
+        INNER JOIN eligible_leads lead ON lead."id" = event."leadId"
+      ), lead_days AS (
+        SELECT
+          "dayStart", "leadId", "status",
+          BOOL_OR("followUpInteraction") AS "followUpInteraction",
+          (ARRAY_AGG("interest" ORDER BY "occurredAt" DESC, "entryCreatedAt" DESC, "entryId" DESC)
+            FILTER (WHERE "response" IN (${SUCCESSFUL_ACTIVITY_RESPONSE_VALUES[0]}, ${SUCCESSFUL_ACTIVITY_RESPONSE_VALUES[1]})))[1] AS "latestInterest"
+        FROM contact_entries
+        GROUP BY "dayStart", "leadId", "status"
+      ), activity_totals AS (
+        SELECT
+          "dayStart",
+          COUNT(DISTINCT "leadId") AS "workedLeadsToday",
+          COUNT(DISTINCT "leadId") FILTER (WHERE "status" = 'NEW' AND "followUpInteraction") AS "newLeadFollowUp",
+          COUNT(DISTINCT "leadId") FILTER (WHERE "status" = 'OLD' AND "latestInterest" = 'DETAIL_SHARED') AS "detailSharedOld",
+          COUNT(DISTINCT "leadId") FILTER (WHERE "status" = 'NEW' AND "latestInterest" = 'DETAIL_SHARED') AS "detailSharedNew",
+          COUNT(DISTINCT "leadId") FILTER (WHERE "status" = 'OLD' AND "latestInterest" = 'POSITIVE') AS "positiveOld",
+          COUNT(DISTINCT "leadId") FILTER (WHERE "status" = 'NEW' AND "latestInterest" = 'POSITIVE') AS "positiveNew",
+          COUNT(DISTINCT "leadId") FILTER (WHERE "status" = 'OLD' AND "latestInterest" = 'ORDERED') AS "orderedOld",
+          COUNT(DISTINCT "leadId") FILTER (WHERE "status" = 'NEW' AND "latestInterest" = 'ORDERED') AS "orderedNew"
+        FROM lead_days
+        GROUP BY "dayStart"
+      ), created_totals AS (
+        SELECT days."dayStart", COUNT(DISTINCT lead."id") AS "newLeadCreated"
+        FROM days
+        INNER JOIN eligible_leads lead ON lead."status" = 'NEW'
+          AND lead."createdAt" >= days."dayStart"
+          AND lead."createdAt" < days."dayStart" + INTERVAL '1 day'
+        GROUP BY days."dayStart"
+      )
+      SELECT
+        to_char(days."dayStart" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS "date",
+        COALESCE(activity."workedLeadsToday", 0) AS "workedLeadsToday",
+        COALESCE(activity."newLeadFollowUp", 0) AS "newLeadFollowUp",
+        COALESCE(created."newLeadCreated", 0) AS "newLeadCreated",
+        COALESCE(activity."detailSharedOld", 0) AS "detailSharedOld",
+        COALESCE(activity."detailSharedNew", 0) AS "detailSharedNew",
+        COALESCE(activity."positiveOld", 0) AS "positiveOld",
+        COALESCE(activity."positiveNew", 0) AS "positiveNew",
+        COALESCE(activity."orderedOld", 0) AS "orderedOld",
+        COALESCE(activity."orderedNew", 0) AS "orderedNew"
+      FROM days
+      LEFT JOIN activity_totals activity ON activity."dayStart" = days."dayStart"
+      LEFT JOIN created_totals created ON created."dayStart" = days."dayStart"
+      ORDER BY days."dayStart" ASC
+    `);
+    if (signal?.aborted) throw new ServiceError("Export request timed out.", 504);
+    assertExportRowLimit(rows.length);
+    return {
+      count: rows.length,
+      rows: rows.map((row): MonthlyDailyActivityRow => ({
+        date: row.date,
+        workedLeadsToday: Number(row.workedLeadsToday),
+        newLeadFollowUp: Number(row.newLeadFollowUp),
+        newLeadCreated: Number(row.newLeadCreated),
+        detailSharedOld: Number(row.detailSharedOld),
+        detailSharedNew: Number(row.detailSharedNew),
+        detailSharedTotal: Number(row.detailSharedOld + row.detailSharedNew),
+        positiveOld: Number(row.positiveOld),
+        positiveNew: Number(row.positiveNew),
+        positiveTotal: Number(row.positiveOld + row.positiveNew),
+        orderedOld: Number(row.orderedOld),
+        orderedNew: Number(row.orderedNew),
+        orderedTotal: Number(row.orderedOld + row.orderedNew),
+      })),
+    };
+  }
+
+  countMonthlyDailyActivity(actor: ExportActor, now = new Date()) {
+    authorizeExportCategory(actor, "monthly-daily-activity");
+    return getMonthlyDailyActivityDateRange(now).rowCount;
   }
 
   async countLeads(actor: ExportActor, input: unknown, legacyBounds?: ExportDateBounds) {

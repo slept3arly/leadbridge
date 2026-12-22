@@ -31,7 +31,7 @@ export function buildActivityTreeHref({
   action,
   flow,
 }: {
-  status?: "NEW" | "OLD";
+  status?: "NEW" | "OLD" | "CONVERTED";
   action?: "CALL" | "WHATSAPP";
   flow?: ActivityTreeFlow;
 } = {}) {

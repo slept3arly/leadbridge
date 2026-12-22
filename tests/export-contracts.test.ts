@@ -16,6 +16,8 @@ import {
   getExportScopePolicy,
   isImplementedExportCategory,
   leadExportFiltersSchema,
+  getMonthlyDailyActivityDateRange,
+  getExportDownloadMetadata,
   exportDateRangeSchema,
   exportCountRequestSchema,
   exportDownloadRequestSchema,
@@ -27,15 +29,22 @@ import {
   resolveExportDateRange,
   userExportFiltersSchema,
 } from "../src/lib/export";
+import { MONTHLY_DAILY_ACTIVITY_CSV_HEADERS } from "../src/services/export/csv-serialization";
 
 test("category registry contains the stable identifiers and current/planned availability", () => {
   assert.deepEqual(EXPORT_CATEGORY_IDS, [
-    "leads", "activities", "follow-ups", "notes", "users", "providers", "connectors", "sync-history", "reports",
+    "leads", "activities", "follow-ups", "notes", "users", "providers", "connectors", "sync-history", "reports", "monthly-daily-activity",
   ]);
   assert.deepEqual(Object.keys(EXPORT_CATEGORIES), [...EXPORT_CATEGORY_IDS]);
+  assert.deepEqual(
+    MONTHLY_DAILY_ACTIVITY_CSV_HEADERS,
+    EXPORT_FIELDS["monthly-daily-activity"].map((item) => item.header),
+  );
+  assert.equal(EXPORT_CATEGORIES["monthly-daily-activity"].columnSelection, false);
+  assert.equal(EXPORT_CATEGORIES["monthly-daily-activity"].kind, "aggregate");
 
   const implemented = EXPORT_CATEGORY_IDS.filter(isImplementedExportCategory);
-  assert.deepEqual(implemented, ["leads", "users", "providers", "sync-history", "reports"]);
+  assert.deepEqual(implemented, ["leads", "users", "providers", "sync-history", "reports", "monthly-daily-activity"]);
   for (const planned of ["activities", "follow-ups", "notes", "connectors"] as const) {
     assert.equal(isImplementedExportCategory(planned), false);
     assert.equal(parseImplementedExportCategory(planned), null);
@@ -51,10 +60,14 @@ test("category authorization policy matches Admin and Sales privilege matrix", (
   for (const category of EXPORT_CATEGORY_IDS) {
     assert.equal(canExportCategory(admin, category), true, `ADMIN should access ${category}`);
     assert.equal(canExportCategory(junior, category), false, `JUNIOR should not access ${category}`);
-    assert.equal(canExportCategory(senior, category), ["leads", "activities", "follow-ups", "notes"].includes(category));
+    assert.equal(canExportCategory(senior, category), ["leads", "activities", "follow-ups", "notes", "monthly-daily-activity"].includes(category));
   }
   assert.equal(canExportCategory({ id: "sales-3", role: "SALES" }, "leads"), false, "missing privilege defaults to JUNIOR policy");
   assert.deepEqual(getExportScopePolicy("leads"), "ORGANIZATION_NON_DELETED_LEADS");
+  assert.equal(canExportCategory(senior, "monthly-daily-activity"), true);
+  assert.equal(canExportCategory({ id: "sales-manager", role: "SALES", salesPrivilege: "MANAGER" }, "monthly-daily-activity"), true);
+  assert.equal(canExportCategory(junior, "monthly-daily-activity"), false);
+  assert.deepEqual(getExportScopePolicy("monthly-daily-activity"), "ORGANIZATION_DAILY_ACTIVITY_REPORT");
   assert.deepEqual(getExportScopePolicy("follow-ups"), "FOLLOW_UPS_FOR_VISIBLE_LEADS_ASSIGNED_TO_ACTOR");
   assert.equal(SALES_SCOPE_RULES.unassignedLeads, "DENY");
   assert.equal(SALES_SCOPE_RULES.clientSuppliedIdentityCanWidenScope, false);
@@ -93,6 +106,30 @@ test("date range contract validates custom boundaries and resolves consistent UT
   const timestamps = resolveExportDateRange({ preset: "custom", custom: { from: "2026-03-01T02:00:00+02:00", to: "2026-03-02T00:00:00Z" } }, now);
   assert.equal(timestamps.from?.toISOString(), "2026-03-01T00:00:00.000Z");
   assert.equal(timestamps.toExclusive?.toISOString(), "2026-03-02T00:00:00.000Z");
+});
+
+test("monthly daily activity defaults to current UTC month through today with one row per calendar day", () => {
+  const range = getMonthlyDailyActivityDateRange(new Date("2026-12-16T23:59:59.999Z"));
+  assert.equal(range.from.toISOString(), "2026-12-01T00:00:00.000Z");
+  assert.equal(range.toExclusive.toISOString(), "2026-12-17T00:00:00.000Z");
+  assert.equal(range.rowCount, 16);
+  assert.equal(getMonthlyDailyActivityDateRange(new Date("2026-03-01T00:00:00.000Z")).rowCount, 1);
+});
+
+test("download metadata preserves CSV defaults and names both monthly formats by report month", () => {
+  const now = new Date("2026-12-16T23:59:59.999Z");
+  assert.deepEqual(getExportDownloadMetadata("monthly-daily-activity", "csv", now), {
+    filename: "monthly-daily-activity-2026-12.csv",
+    contentType: "text/csv; charset=utf-8",
+  });
+  assert.deepEqual(getExportDownloadMetadata("monthly-daily-activity", "xlsx", now), {
+    filename: "monthly-daily-activity-2026-12.xlsx",
+    contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  assert.deepEqual(getExportDownloadMetadata("leads", "csv", now), {
+    filename: "leads-2026-12-16.csv",
+    contentType: "text/csv; charset=utf-8",
+  });
 });
 
 test("category filter contracts reject unknown keys and unsupported date fields", () => {
@@ -150,7 +187,7 @@ test("field allowlists have deterministic defaults, optional columns, and reject
   assert.equal(EXPORT_CATEGORIES.connectors.restrictedFields.includes("raw connector configuration and secret-bearing values"), true);
 });
 
-test("request and output contracts accept CSV only and reject unavailable or unsafe selections", () => {
+test("request and output contracts accept supported formats and reject unavailable or unsafe selections", () => {
   const leadRequest = exportDownloadRequestSchema.safeParse({ category: "leads", filters: {}, columns: ["name", "product"] });
   assert.equal(leadRequest.success, true);
   if (leadRequest.success) assert.deepEqual(leadRequest.data.columns, ["serialNumber", "name", "product"]);
@@ -163,11 +200,16 @@ test("request and output contracts accept CSV only and reject unavailable or uns
   assert.equal(exportDownloadRequestSchema.safeParse({ category: "leads", filters: {}, columns: ["name", "name"] }).success, false);
   assert.equal(exportDownloadRequestSchema.safeParse({ category: "reports", filters: {}, columns: ["summary"] }).success, false);
   assert.equal(exportDownloadRequestSchema.safeParse({ category: "unknown", filters: {} }).success, false);
-  assert.deepEqual(EXPORT_FORMATS, ["csv"]);
+  assert.deepEqual(EXPORT_FORMATS, ["csv", "xlsx"]);
+  assert.equal(exportDownloadRequestSchema.safeParse({ category: "leads", filters: {}, format: "xlsx" }).success, false);
   assert.equal(exportPreviewRequestSchema.parse({ category: "leads", filters: {} }).limit, EXPORT_PREVIEW_DEFAULT_LIMIT);
   assert.equal(exportPreviewRequestSchema.safeParse({ category: "leads", filters: {}, limit: EXPORT_PREVIEW_MAX_LIMIT + 1 }).success, false);
   assert.equal(exportCountRequestSchema.safeParse({ category: "leads", filters: {} }).success, true);
   assert.equal(exportCountRequestSchema.safeParse({ category: "leads", filters: { unrecognized: true } }).success, false);
+  assert.equal(exportDownloadRequestSchema.safeParse({ category: "monthly-daily-activity", filters: {} }).success, true);
+  assert.equal(exportDownloadRequestSchema.safeParse({ category: "monthly-daily-activity", filters: {}, format: "xlsx" }).success, true);
+  assert.equal(exportDownloadRequestSchema.safeParse({ category: "monthly-daily-activity", filters: { from: "2026-01-01" } }).success, false);
+  assert.equal(exportCountRequestSchema.safeParse({ category: "monthly-daily-activity", filters: {} }).success, true);
 });
 
 test("synchronous limits and row-grain metadata are explicit", () => {

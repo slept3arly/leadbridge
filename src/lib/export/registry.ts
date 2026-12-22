@@ -24,6 +24,7 @@ export const EXPORT_CATEGORY_IDS = [
   "connectors",
   "sync-history",
   "reports",
+  "monthly-daily-activity",
 ] as const;
 
 export type ExportCategoryId = (typeof EXPORT_CATEGORY_IDS)[number];
@@ -196,6 +197,19 @@ export const EXPORT_CATEGORIES = {
     defaultDateField: EXPORT_DEFAULT_DATE_FIELDS.reports,
     filters: filtersFor("reports"),
     rowGrain: "Named aggregate sections; not one row per source record.",
+    columnSelection: false,
+    kind: "aggregate",
+  }),
+  "monthly-daily-activity": defineCategory({
+    id: "monthly-daily-activity",
+    label: "Monthly Daily Activity Report",
+    description: "Organization-wide daily lead work and outcomes from the first UTC calendar day of this month through today.",
+    availability: "implemented",
+    fieldCategory: "monthly-daily-activity",
+    dateFields: ["occurredAt"],
+    defaultDateField: "occurredAt",
+    filters: filtersFor("monthly-daily-activity"),
+    rowGrain: "One row per UTC calendar day, including dates with no activity.",
     columnSelection: false,
     kind: "aggregate",
   }),

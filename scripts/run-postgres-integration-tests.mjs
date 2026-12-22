@@ -35,6 +35,7 @@ const testFiles = [
   "tests/follow-up-lifecycle.postgres.test.ts",
   "tests/dashboard-activity.postgres.test.ts",
   "tests/dashboard-activity-tree.postgres.test.ts",
+  "tests/monthly-daily-activity.postgres.test.ts",
   "tests/dashboard-follow-ups.postgres.test.ts",
   "tests/lead-creation.postgres.test.ts",
   "tests/lead-workflow.postgres.test.ts",

@@ -236,7 +236,7 @@ export function ExportWorkspace({
     setMessage(null);
   }
 
-  function handleDownload() {
+  function handleDownload(format: "csv" | "xlsx" = "csv") {
     if (!category || countStatus !== "ready" || count === null || count < 1 || !beginExportDownload(pendingRef.current)) return;
     const result = buildExportQuery(category.id, selection, { role, salesPrivilege });
     if (!result.ok) {
@@ -250,6 +250,7 @@ export function ExportWorkspace({
     try {
       const url = new URL("/api/export", window.location.origin);
       url.search = result.params.toString();
+      if (category.id === "monthly-daily-activity") url.searchParams.set("format", format);
       const popup = window.open(url.toString(), "_blank");
       if (!popup) {
         endExportDownload(pendingRef.current);
@@ -258,7 +259,7 @@ export function ExportWorkspace({
         return;
       }
       popup.opener = null;
-      setMessage({ kind: "status", text: "The browser opened the download request in a new tab. The transfer has no progress indicator; any server error will be shown in that tab." });
+      setMessage({ kind: "status", text: `${format.toUpperCase()} download started. Any server error will be shown in the download tab.` });
       timerRef.current = setTimeout(() => {
         endExportDownload(pendingRef.current);
         setPending(false);
@@ -340,8 +341,14 @@ export function ExportWorkspace({
         <section className="space-y-5 rounded-xl border border-[var(--color-border)] bg-white p-4 sm:p-5" aria-labelledby="export-filters-title">
           <div>
             <h3 id="export-filters-title" className="font-semibold text-[var(--color-ink)]">Filters</h3>
-            <p className="mt-1 text-xs text-[var(--color-muted)]">Count previews and CSV downloads use the exact same server filters and permissions.</p>
+            <p className="mt-1 text-xs text-[var(--color-muted)]">Count previews and downloads use the exact same server filters and permissions.</p>
           </div>
+
+          {category.id === "monthly-daily-activity" && (
+            <p className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm" role="status">
+              Fixed date range: first day of the current month through today (UTC), inclusive. One row is included for every day.
+            </p>
+          )}
 
           {category.id === "leads" && (() => {
             const { current: currentStatuses, legacy: legacyStatuses } = getLeadStatusGroups();
@@ -557,13 +564,13 @@ export function ExportWorkspace({
       <section className="space-y-4 rounded-2xl border border-[var(--color-border)] bg-white p-4 shadow-xs sm:p-6" aria-labelledby="export-summary-title">
         <div>
           <h2 id="export-summary-title" className="text-lg font-bold text-[var(--color-ink)]">Export summary</h2>
-          <p className="mt-1 text-sm text-[var(--color-muted)]">Review the matching records and selected CSV fields before downloading.</p>
+          <p className="mt-1 text-sm text-[var(--color-muted)]">Review the matching records and export fields before downloading.</p>
         </div>
         <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
           <div><dt className="text-[var(--color-muted)]">Category</dt><dd className="font-semibold">{category.label}</dd></div>
-          <div><dt className="text-[var(--color-muted)]">Record scope</dt><dd className="font-semibold">{category.id === "leads" ? role === "SALES" ? "Your assigned, non-deleted leads" : "All non-deleted leads" : category.id === "users" ? "All non-deleted users" : category.id === "providers" ? (selection.providerActive === "all" ? "All providers" : selection.providerActive === "false" ? "Inactive providers" : "Active providers") : category.id === "sync-history" ? "Matching connector sync runs" : "Matching leads summarized"}</dd></div>
+          <div><dt className="text-[var(--color-muted)]">Record scope</dt><dd className="font-semibold">{category.id === "leads" ? role === "SALES" ? "Your assigned, non-deleted leads" : "All non-deleted leads" : category.id === "users" ? "All non-deleted users" : category.id === "providers" ? (selection.providerActive === "all" ? "All providers" : selection.providerActive === "false" ? "Inactive providers" : "Active providers") : category.id === "sync-history" ? "Matching connector sync runs" : category.id === "monthly-daily-activity" ? "All eligible Sales-owned, non-archived leads" : "Matching leads summarized"}</dd></div>
           <div><dt className="text-[var(--color-muted)]">CSV columns</dt><dd className="font-semibold">{supportsFieldSelection ? `${selectedFields.length} selected` : "Fixed layout"}</dd></div>
-          <div><dt className="text-[var(--color-muted)]">Matching records</dt><dd aria-live="polite" className="font-semibold">{countStatus === "loading" ? "Calculating…" : countStatus === "error" ? "Unavailable" : count === 0 ? "0 records" : `${count?.toLocaleString()}${category.id === "reports" ? " leads summarized" : " records"}`}</dd></div>
+          <div><dt className="text-[var(--color-muted)]">Matching records</dt><dd aria-live="polite" className="font-semibold">{countStatus === "loading" ? "Calculating…" : countStatus === "error" ? "Unavailable" : count === 0 ? "0 records" : `${count?.toLocaleString()}${category.id === "reports" ? " leads summarized" : category.id === "monthly-daily-activity" ? " daily rows" : " records"}`}</dd></div>
           <div className="sm:col-span-2 lg:col-span-3"><dt className="text-[var(--color-muted)]">Active filters</dt><dd className="font-medium">{category.id === "leads" ? [
             selection.status.length && `Status: ${selection.status.map((v) => LEAD_STATUSES.find((item) => item.value === v)?.label ?? v).join(", ")}`,
             selection.sourceIds.length && `Source: ${selection.sourceIds.map((id) => sources.find((item) => item.id === id)?.name ?? "Selected source").join(", ")}`,
@@ -599,23 +606,27 @@ export function ExportWorkspace({
             selection.reportSourceIds.length && `Source: ${selection.reportSourceIds.length} selected`,
             selection.reportOwnerIds.length && `Owner: ${selection.reportOwnerIds.length} selected`,
             selection.reportStatuses.length && `Status: ${selection.reportStatuses.join(", ")}`,
-          ].filter(Boolean).join(" · ") || "None" : "None"}</dd></div>
+          ].filter(Boolean).join(" · ") || "None" : category.id === "monthly-daily-activity" ? "Current month through today (UTC); fixed report range" : "None"}</dd></div>
         </dl>
         {supportsFieldSelection && <ul className="flex flex-wrap gap-1.5" aria-label="Selected CSV fields">{selectedFields.map((field) => <li key={field.id} className="rounded-full bg-[var(--color-surface)] px-2 py-1 text-[11px] text-[var(--color-muted)]">{field.header}</li>)}</ul>}
         {countStatus === "error" && <p role="alert" className="text-sm text-[var(--color-danger)]">{countError}</p>}
         {countStatus === "ready" && count === 0 && <p role="status" className="text-sm text-[var(--color-muted)]">No records match the current category and filters.</p>}
         <div className="flex flex-wrap items-center gap-3 border-t border-[var(--color-border)] pt-4">
-          <Button type="button" onClick={handleDownload} disabled={pending || countStatus !== "ready" || count === null || count < 1} isLoading={pending} className="min-w-40">
+          <Button type="button" onClick={() => handleDownload("csv")} disabled={pending || countStatus !== "ready" || count === null || count < 1} isLoading={pending} className="min-w-40">
             <Download size={16} aria-hidden="true" />
             {pending ? "Opening download…" : "Download CSV"}
           </Button>
+          {category.id === "monthly-daily-activity" && <Button type="button" variant="secondary" onClick={() => handleDownload("xlsx")} disabled={pending || countStatus !== "ready" || count === null || count < 1} isLoading={pending} className="min-w-40">
+            <Download size={16} aria-hidden="true" />
+            {pending ? "Opening download…" : "Download XLSX"}
+          </Button>}
           <Button type="button" variant="ghost" onClick={() => { const defaults = createDefaultExportSelection(category.id); setSelection((current) => ({ ...defaults, columns: current.columns })); setDependencyNotice({ interest: null, reason: null }); setMessage(null); }}>
             <RotateCcw size={15} aria-hidden="true" />
             Reset filters
           </Button>
           {message && <p role={message.kind === "error" ? "alert" : "status"} aria-live="polite" className={message.kind === "error" ? "text-sm text-[var(--color-danger)]" : "text-sm text-[var(--color-muted)]"}>{message.text}</p>}
         </div>
-        <p className="text-xs text-[var(--color-muted)]">The preview count and download are separate database requests; records may change between them. CSV is streamed.</p>
+        <p className="text-xs text-[var(--color-muted)]">The preview count and download are separate database requests; records may change between them. {category.id === "monthly-daily-activity" ? "CSV is streamed; the bounded monthly XLSX workbook is generated in memory." : "CSV is streamed."}</p>
       </section>
     </div>
   );

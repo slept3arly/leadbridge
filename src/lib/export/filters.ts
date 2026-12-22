@@ -206,6 +206,8 @@ export const reportExportFiltersSchema = z.object({
   statuses: multi(enumSchema(LeadStatus)).optional(),
 }).strict();
 
+export const monthlyDailyActivityExportFiltersSchema = z.object({}).strict();
+
 export const exportFiltersByCategory = {
   leads: leadExportFiltersSchema,
   activities: activityExportFiltersSchema,
@@ -216,6 +218,7 @@ export const exportFiltersByCategory = {
   connectors: connectorExportFiltersSchema,
   "sync-history": syncHistoryExportFiltersSchema,
   reports: reportExportFiltersSchema,
+  "monthly-daily-activity": monthlyDailyActivityExportFiltersSchema,
 } as const;
 
 export type LeadExportFilters = z.infer<typeof leadExportFiltersSchema>;
@@ -227,5 +230,6 @@ export type ProviderExportFilters = z.infer<typeof providerExportFiltersSchema>;
 export type ConnectorExportFilters = z.infer<typeof connectorExportFiltersSchema>;
 export type SyncHistoryExportFilters = z.infer<typeof syncHistoryExportFiltersSchema>;
 export type ReportExportFilters = z.infer<typeof reportExportFiltersSchema>;
+export type MonthlyDailyActivityExportFilters = z.infer<typeof monthlyDailyActivityExportFiltersSchema>;
 
 export type CategoryFilterSchemaMap = typeof exportFiltersByCategory;
