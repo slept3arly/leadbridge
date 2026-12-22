@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
 import { formatDate } from "@/lib/utils";
+import { formatSalesPrivilege } from "@/lib/permissions";
 import { DateTimeDisplay } from "@/components/shared/date-time-display";
 import { useHydrated } from "@/hooks/use-hydrated";
 import type { TableQueryState } from "@/hooks/use-table-query";
@@ -18,20 +19,30 @@ export type SerializedUser = {
   email: string;
   role: string;
   salesPrivilege: string | null;
+  managerId: string | null;
+  managerName: string | null;
   active: boolean;
   createdAt: string;
   lastLoginAt: string | null;
   lastSeenAt: string | null;
   assignedLeads: number;
+  teamMemberCount: number;
+};
+
+export type ManagerOption = {
+  id: string;
+  name: string;
 };
 
 export function UsersPageContent({
   users,
+  managers,
   initial,
   pagination,
   showExportShortcut = false,
 }: {
   users: SerializedUser[];
+  managers: ManagerOption[];
   initial: Partial<TableQueryState>;
   pagination: { page: number; pageSize: number; total: number; totalPages: number };
   showExportShortcut?: boolean;
@@ -77,7 +88,7 @@ export function UsersPageContent({
       <DataTable
           rows={users}
           compact
-          tableClassName="min-w-[1248px] table-fixed"
+          tableClassName="min-w-[1388px] table-fixed"
           isLoading={isPending}
           emptyTitle="No users found"
           emptyDescription="Try changing the search or filters, or create a user account."
@@ -122,7 +133,23 @@ export function UsersPageContent({
               className: "w-[130px]",
               render: (user: SerializedUser) =>
                 user.role === "SALES" && user.salesPrivilege ? (
-                  <Badge label={user.salesPrivilege === "JUNIOR" ? "Junior" : "Senior"} toneKey={user.salesPrivilege} className="whitespace-nowrap" />
+                  <Badge label={formatSalesPrivilege(user.salesPrivilege)} toneKey={user.salesPrivilege} className="whitespace-nowrap" />
+                ) : (
+                  <span className="text-xs text-[var(--color-muted)]">-</span>
+                ),
+            },
+            {
+              key: "manager",
+              header: "Manager",
+              headerClassName: "w-[140px]",
+              className: "w-[140px]",
+              render: (user: SerializedUser) =>
+                user.role === "SALES" && user.salesPrivilege === "MANAGER" ? (
+                  <span className="text-xs text-[var(--color-muted)] tabular-nums">
+                    {user.teamMemberCount} {user.teamMemberCount === 1 ? "member" : "members"}
+                  </span>
+                ) : user.managerName ? (
+                  <span className="block truncate text-sm" title={user.managerName}>{user.managerName}</span>
                 ) : (
                   <span className="text-xs text-[var(--color-muted)]">-</span>
                 ),
@@ -179,12 +206,15 @@ export function UsersPageContent({
         key={modalMode === "edit" && selectedUser ? selectedUser.id : "new-user"}
         open={modalOpen}
         onClose={closeModal}
+        managers={managers}
         user={modalMode === "edit" && selectedUser ? {
           id: selectedUser.id,
           name: selectedUser.name,
           email: selectedUser.email,
           role: selectedUser.role,
           salesPrivilege: selectedUser.salesPrivilege,
+          managerId: selectedUser.managerId,
+          teamMemberCount: selectedUser.teamMemberCount,
           active: selectedUser.active,
         } : null}
       />

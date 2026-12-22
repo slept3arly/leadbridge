@@ -146,7 +146,7 @@ test("list/detail/create/update response projections expose both fields", () => 
   assert.match(updateRoute, /parsed\.error\.flatten\(\)/);
   assert.match(service, /city: true, district: true/);
   assert.match(listPage, /city: l\.city,[\s\S]*district: l\.district/);
-  assert.match(detailsRoute, /leadService\.getById\(id, session\.user\)/);
+  assert.match(detailsRoute, /leadService\.getByIdForRead\(id, session\.user\)/);
   assert.match(createRoute, /result\.lead/);
   assert.match(updateRoute, /result\.lead/);
 });

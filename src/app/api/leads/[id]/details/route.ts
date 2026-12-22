@@ -12,7 +12,7 @@ export const GET = withApiAuthorization<{ params: Promise<{ id: string }> }>(und
   // checks in noteService.list / followUpService.list) to avoid extra lead
   // table lookups that would otherwise add latency to every modal open.
   const [lead, notes, followUps, activityEvents] = await Promise.all([
-    leadService.getById(id, session.user),
+    leadService.getByIdForRead(id, session.user),
     prisma.note.findMany({
       where: { leadId: id },
       orderBy: [{ createdAt: "desc" }],

@@ -9,6 +9,8 @@ import { interactionActivitySchema, leadSchema } from "@/lib/validation";
 import { activityEventService } from "@/services/activity-event.service";
 import { duplicateService } from "@/services/duplicate.service";
 import { can, Permission } from "@/lib/permissions";
+import { resolveTeamLeadAssigneeFilter } from "@/services/user-policy";
+import { assertLeadReadAccess } from "@/services/lead-read-access";
 import type { ExecutionFence } from "@/services/execution-fence";
 import { assertExecutionFence } from "@/services/execution-fence";
 import { followUpService } from "@/services/follow-up.service";
@@ -155,6 +157,20 @@ export class LeadService {
     return { lead, changes };
   }
 
+  async assertReadAccess(id: string, actor: Actor) {
+    return assertLeadReadAccess(id, actor);
+  }
+
+  async getByIdForRead(id: string, actor: Actor) {
+    await this.assertReadAccess(id, actor);
+    const lead = await prisma.lead.findFirst({
+      where: { id, isDeleted: false },
+      select: leadDetailSelect,
+    });
+    if (!lead) throw new ServiceError("Lead not found or access denied.", 404);
+    return toApiLead(lead);
+  }
+
   async getById(id: string, actor?: Actor) {
     const lead = await prisma.lead.findFirst({
       where: { id, isDeleted: false, ...this.accessWhere(actor) },
@@ -162,6 +178,70 @@ export class LeadService {
     });
     if (!lead) throw new ServiceError("Lead not found or access denied.", 404);
     return toApiLead(lead);
+  }
+
+  /**
+   * Read-only team leads query for a Sales Manager.
+   * Strictly scoped to directly assigned team members' leads (never the Manager's own leads).
+   */
+  async listTeamPage(managerId: string, query: ListQuery) {
+    const members = await prisma.user.findMany({
+      where: {
+        managerId,
+        role: "SALES",
+        salesPrivilege: { in: ["SENIOR", "JUNIOR"] },
+        isDeleted: false,
+      },
+      select: { id: true },
+    });
+    const teamMemberIds = members.map((m) => m.id);
+    const scopedAssigneeIds = resolveTeamLeadAssigneeFilter(teamMemberIds, query.filters.assignedUserId);
+    if (scopedAssigneeIds.length === 0) {
+      return listResult([], 0, query);
+    }
+
+    const archivedFilter = query.filters.archived?.includes("true")
+      ? { isArchived: true }
+      : { isArchived: false };
+
+    const followUpFilter = query.filters.followUp?.length
+      ? (() => {
+          const now = new Date();
+          const startOfToday = startOfTodayUTC();
+          const endOfToday = endOfTodayUTC();
+          const filterVal = query.filters.followUp[0];
+          if (filterVal === "overdue") return { nextFollowUpAt: { not: null, lt: now } };
+          if (filterVal === "today") return { nextFollowUpAt: { not: null, gte: startOfToday, lte: endOfToday } };
+          if (filterVal === "upcoming") return { nextFollowUpAt: { not: null, gte: now } };
+          if (filterVal === "new") return { notes: { none: {} }, followUps: { none: {} } };
+          return {};
+        })()
+      : {};
+
+    const where = {
+      isDeleted: false,
+      ...archivedFilter,
+      assignedUserId: { in: scopedAssigneeIds },
+      ...(query.filters.status?.length ? { status: { in: query.filters.status as LeadStatus[] } } : {}),
+      ...(query.filters.priority?.length ? { priority: { in: query.filters.priority as LeadPriority[] } } : {}),
+      ...(query.filters.category?.length ? { category: { in: query.filters.category as LeadCategory[] } } : {}),
+      ...(query.filters.source?.length ? { sourceId: { in: query.filters.source } } : {}),
+      ...followUpFilter,
+      ...containsSearch(["displayName", "company", "email", "phone", "alternatePhone", "leadNumber"], query.search),
+      ...dateRange("createdAt", query),
+    };
+
+    const orderBy = ["createdAt", "updatedAt", "displayName", "status", "priority", "category", "nextFollowUpAt"].includes(query.sortBy ?? "")
+      ? { [query.sortBy!]: query.sortDirection }
+      : { updatedAt: "desc" as const };
+
+    const [data, total] = await Promise.all([
+      prisma.lead.findMany({ where, select: leadListSelect, orderBy, ...pagination(query) }),
+      prisma.lead.count({ where }),
+    ]);
+
+    const enriched = data.map((lead) => ({ ...toApiLead(lead), lastActivity: null }));
+    return listResult(enriched, total, query);
   }
 
   async list(userId?: string) {

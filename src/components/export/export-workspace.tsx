@@ -131,7 +131,7 @@ export function ExportWorkspace({
 }: {
   categories: WorkspaceCategory[];
   role: "ADMIN" | "SALES";
-  salesPrivilege?: "JUNIOR" | "SENIOR" | null;
+  salesPrivilege?: "JUNIOR" | "SENIOR" | "MANAGER" | null;
   salespeople?: LookupOption[];
   connectors?: LookupOption[];
   sources?: LookupOption[];
@@ -446,6 +446,7 @@ export function ExportWorkspace({
                     <option value="">All privileges</option>
                     <option value="JUNIOR">Junior</option>
                     <option value="SENIOR">Senior</option>
+                    <option value="MANAGER">Manager</option>
                   </Select>
                 </div>
                 <div className="space-y-1.5 sm:col-span-2">

@@ -2,25 +2,20 @@ import { NextResponse } from "next/server";
 import { withApiAuthorization, handleApiError } from "@/lib/api";
 import { activityEventService } from "@/services/activity-event.service";
 import { invalidateAfterMutation } from "@/lib/cache-tags";
-import { prisma } from "@/lib/prisma";
+import { invalidateTeamDashboardsForUsers } from "@/services/team-cache-invalidation";
 import { leadProgressRequestSchema } from "@/lib/validation";
+import { leadService } from "@/services/lead.service";
 import { leadWorkflowService } from "@/services/lead-workflow.service";
 
 export const GET = withApiAuthorization<{ params: Promise<{ id: string }> }>(undefined, async (_request, context, session) => {
   const { id } = await context.params;
-
-  const lead = await prisma.lead.findFirst({
-    where: {
-      id,
-      isDeleted: false,
-      ...(session.user.role === "SALES" ? { assignedUserId: session.user.id } : {}),
-    },
-    select: { id: true },
-  });
-  if (!lead) return NextResponse.json({ error: "Lead not found or access denied." }, { status: 404 });
-
-  const events = await activityEventService.listByLead(id, { limit: 100 });
-  return NextResponse.json(events);
+  try {
+    await leadService.assertReadAccess(id, session.user);
+    const events = await activityEventService.listByLead(id, { limit: 100 });
+    return NextResponse.json(events);
+  } catch (error) {
+    return handleApiError(error, "Failed to load lead activities.");
+  }
 });
 
 export const POST = withApiAuthorization<{ params: Promise<{ id: string }> }>(undefined, async (request, context, session) => {
@@ -34,6 +29,7 @@ export const POST = withApiAuthorization<{ params: Promise<{ id: string }> }>(un
   try {
     const result = await leadWorkflowService.recordLeadProgress(id, parsed.data, session.user);
     invalidateAfterMutation(session.user.id, result.affectedUserIds);
+    await invalidateTeamDashboardsForUsers(result.affectedUserIds);
     return NextResponse.json({
       ...result.interaction,
       lead: result.lead,

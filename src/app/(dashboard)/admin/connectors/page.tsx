@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { ConnectorsPageContent } from "@/components/connectors/connectors-page-content";
 
+export const dynamic = "force-dynamic";
+
 export type SerializedConnector = {
   id: string;
   name: string;

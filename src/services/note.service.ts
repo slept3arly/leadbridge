@@ -1,10 +1,11 @@
-import type { UserRole } from "@/generated/prisma/client";
+import type { UserRole, SalesPrivilege } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { activityEventService } from "@/services/activity-event.service";
 import { followUpService } from "@/services/follow-up.service";
+import { assertLeadReadAccess } from "@/services/lead-read-access";
 import { ServiceError } from "@/lib/service-errors";
 
-type Actor = { id: string; role: UserRole };
+type Actor = { id: string; role: UserRole; salesPrivilege?: SalesPrivilege | null };
 
 export class NoteService {
   private async assertAccess(leadId: string, actor: Actor) {
@@ -17,7 +18,7 @@ export class NoteService {
   }
 
   async list(leadId: string, actor: Actor) {
-    await this.assertAccess(leadId, actor);
+    await assertLeadReadAccess(leadId, actor);
     return prisma.note.findMany({
       where: { leadId },
       orderBy: [{ createdAt: "desc" }],

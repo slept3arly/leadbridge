@@ -15,6 +15,7 @@ enum UserRole {
 enum SalesPrivilege {
   JUNIOR
   SENIOR
+  MANAGER
 }
 
 enum LeadStatus {
@@ -192,6 +193,9 @@ model User {
   createdById            String?
   createdBy              User?            @relation("UserCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   createdUsers           User[]           @relation("UserCreatedBy")
+  managerId              String?
+  manager                User?            @relation("SalesManagement", fields: [managerId], references: [id], onDelete: SetNull)
+  teamMembers            User[]           @relation("SalesManagement")
   deletedAt              DateTime?
   isDeleted              Boolean          @default(false)
   createdAt              DateTime         @default(now())
@@ -212,6 +216,7 @@ model User {
   parserRequests         ParserRequest[]  @relation("ParserRequestRequester")
 
   @@index([role, active, isDeleted])
+  @@index([managerId, role, active, isDeleted])
   @@index([isDeleted, deletedAt])
   @@map("users")
 }

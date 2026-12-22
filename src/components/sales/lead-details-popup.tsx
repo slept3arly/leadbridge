@@ -17,7 +17,7 @@ export function LeadDetailsPopup({
   open: boolean;
   lead: LeadCustomer;
   onClose: () => void;
-  onEdit: () => void;
+  onEdit?: () => void;
 }) {
   const dialogRef = useAccessibleDialog<HTMLDivElement>({ open, onClose });
 
@@ -51,9 +51,11 @@ export function LeadDetailsPopup({
 
         <footer className="flex shrink-0 justify-end gap-2 border-t border-[var(--color-border)] px-4 py-3 sm:px-6">
           <Button variant="secondary" onClick={onClose}>Close</Button>
-          <Button variant="black" onClick={onEdit} data-autofocus>
-            <Pencil size={15} aria-hidden="true" />Edit Details
-          </Button>
+          {onEdit && (
+            <Button variant="black" onClick={onEdit} data-autofocus>
+              <Pencil size={15} aria-hidden="true" />Edit Details
+            </Button>
+          )}
         </footer>
       </div>
     </div>

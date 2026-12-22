@@ -6,7 +6,7 @@ import { useNavigation } from "./NavigationProvider";
 import { BottomNavigationItem } from "./BottomNavigationItem";
 import { BottomNavigationMenu } from "./BottomNavigationMenu";
 import { MoreHorizontal } from "lucide-react";
-import { adminPrimaryOrder, salesPrimaryOrder } from "@/lib/navigation";
+import { adminPrimaryOrder, salesManagerPrimaryOrder, salesPrimaryOrder } from "@/lib/navigation";
 
 /**
  * SSR-safe media query hook — used ONLY for logical computations
@@ -35,13 +35,18 @@ function isRouteActive(pathname: string, href: string) {
 }
 
 export function BottomNavigation() {
-  const { flattened, openMenu, menuOpen, activePath, role } = useNavigation();
+  const { flattened, openMenu, menuOpen, activePath, role, salesCanManageTeam } = useNavigation();
   const isDesktop = useIsDesktop();
   const dockRef = useRef<HTMLDivElement | null>(null);
   const indicatorRef = useRef<HTMLDivElement | null>(null);
   const uid = useId();
 
-  const primaryOrder = role === "ADMIN" ? adminPrimaryOrder : salesPrimaryOrder;
+  const isManagerDock = role === "SALES" && salesCanManageTeam;
+  const primaryOrder = role === "ADMIN"
+    ? adminPrimaryOrder
+    : isManagerDock
+      ? salesManagerPrimaryOrder
+      : salesPrimaryOrder;
 
   // RENDER: always render all primaryOrder items — CSS handles show/hide per viewport.
   const domItems = useMemo(() => {
@@ -52,9 +57,10 @@ export function BottomNavigation() {
   }, [flattened, primaryOrder]);
 
   // LOGICAL: viewport-aware "visible" set for active-index tracking and menu filtering.
-  const visibleCount = isDesktop ? 5 : 3;
+  // Managers always see all 6 primary items directly exposed without a More menu.
+  const visibleCount = isManagerDock ? domItems.length : isDesktop ? 5 : 3;
   const visible = useMemo(() => domItems.slice(0, visibleCount), [domItems, visibleCount]);
-  const overflowCount = flattened.length - visible.length;
+  const overflowCount = isManagerDock ? 0 : flattened.length - visible.length;
 
   // Items at index >= 3 are CSS-hidden on mobile (hidden md:flex).
   // The More button is always the last [data-nav-item] in the DOM.
@@ -99,14 +105,15 @@ export function BottomNavigation() {
   return (
     <>
       <BottomNavigationMenu />
-      <div className="fixed bottom-3 left-1/2 z-40 flex w-auto -translate-x-1/2 items-center justify-center md:bottom-4">
+      <div className="fixed bottom-3 left-1/2 z-40 flex w-auto max-w-[calc(100vw-1rem)] -translate-x-1/2 items-center justify-center pb-[env(safe-area-inset-bottom)] md:bottom-4">
         {/* Dock radius is CSS-responsive — no JS conditional, no FOUC */}
         <div
           ref={dockRef}
           className={cn(
-            "relative flex items-center justify-center bg-white/85 px-3 py-2 backdrop-blur-2xl",
+            "relative flex items-center justify-center bg-white/85 px-2 py-2 backdrop-blur-2xl sm:px-3",
             "shadow-[0_1px_4px_rgba(0,0,0,0.04),0_8px_24px_rgba(0,0,0,0.06),0_24px_56px_rgba(0,0,0,0.08)]",
             "rounded-[28px] md:rounded-[24px]",
+            isManagerDock && "gap-0.5 sm:gap-1",
           )}
           role="navigation"
           aria-label="Main navigation"
@@ -127,7 +134,7 @@ export function BottomNavigation() {
               icon={item.icon}
               // Items at index >= 3 are hidden on mobile via pure CSS —
               // no JS state dependency, no hydration mismatch, no FOUC.
-              hiddenUntilDesktop={i >= 3}
+              hiddenUntilDesktop={!isManagerDock && i >= 3}
             />
           ))}
 

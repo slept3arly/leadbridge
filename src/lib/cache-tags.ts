@@ -9,6 +9,7 @@ const REV_PROFILE = "max" as const;
 
 export const TAG = {
   DASHBOARD: (userId: string) => `dashboard:${userId}`,
+  TEAM_DASHBOARD: (managerId: string) => `dashboard:team:${managerId}`,
   ATTENTION: (userId: string) => `attention:${userId}`,
   PROFILE: (userId: string) => `profile:${userId}`,
   USERS_LIST: "users-list",
@@ -86,6 +87,18 @@ export async function mutateAndInvalidate<T>(
 
 export function invalidateAdminDashboard() {
   rt(TAG.ADMIN_DASHBOARD);
+}
+
+export function invalidateTeamDashboard(managerId: string) {
+  rt(TAG.TEAM_DASHBOARD(managerId));
+}
+
+export function invalidateUserManagementCaches(affectedManagerIds: AffectedUserIds = []) {
+  rt(TAG.ADMIN_DASHBOARD);
+  const managerIds = new Set(affectedManagerIds.filter((id): id is string => Boolean(id)));
+  for (const managerId of managerIds) {
+    rt(TAG.TEAM_DASHBOARD(managerId));
+  }
 }
 
 export function invalidateSettings() {

@@ -89,6 +89,10 @@ Loading indicators at route boundaries for instant feedback during Server Compon
 - `(dashboard)/sales/loading.tsx`
 - `(dashboard)/sales/my-leads/loading.tsx`
 
+## Sales Manager Team Views
+
+Sales Managers keep the existing six-item Sales navigation. The Team page contains Team Members, Team Leads, and Analytics views within that one navigation destination. Analytics selects a direct Junior or Senior member by default and scopes the overview, follow-ups, activity tree, pipeline, and trends to that member. The Member Performance table remains a team comparison; selecting a name changes the Analytics member. Analytics excludes the Manager's own leads and deleted leads. Pipeline counts include archived leads, while today's activity tree excludes archived leads and uses each eligible lead's latest successful response today (UTC) for the outcome branch. Follow-up KPIs count follow-up records, activity totals count entries, and worked-lead KPIs count distinct leads. Trends show seven UTC calendar dates, with interaction counts based on CALL/WHATSAPP entries on leads currently assigned to the selected member. Inactive members remain available and are labeled. View Leads opens the Team Leads view filtered to that member.
+
 ## Layouts (3)
 
 | File | Scope |

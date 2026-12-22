@@ -247,13 +247,39 @@ export const createLeadRequestSchema = leadFieldsSchema.omit({ nextFollowUpAt: t
   }
 });
 
+export const salesPrivilegeSchema = z.enum(["JUNIOR", "SENIOR", "MANAGER"]);
+export const managedSalesPrivilegeSchema = z.enum(["JUNIOR", "SENIOR"]);
+
 export const userSchema = z.object({
   name: z.string().min(2).max(120),
   email: z.email(),
   password: z.string().min(8).max(128),
   role: z.enum(["ADMIN", "SALES"]),
-  salesPrivilege: z.enum(["JUNIOR", "SENIOR"]).optional().nullable(),
+  salesPrivilege: salesPrivilegeSchema.optional().nullable(),
+  managerId: z.string().min(1).optional().nullable(),
 });
+
+export const adminUserUpdateSchema = z.object({
+  name: z.string().min(1).max(120).optional(),
+  role: z.enum(["ADMIN", "SALES"]).optional(),
+  salesPrivilege: salesPrivilegeSchema.nullable().optional(),
+  managerId: z.string().min(1).nullable().optional(),
+  active: z.boolean().optional(),
+  password: z.string().min(8).max(128).optional(),
+});
+
+export const managerTeamMemberCreateSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  email: z.email(),
+  password: z.string().min(8).max(128),
+  salesPrivilege: managedSalesPrivilegeSchema,
+}).strict();
+
+export const managerTeamMemberUpdateSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  salesPrivilege: managedSalesPrivilegeSchema.optional(),
+  active: z.boolean().optional(),
+}).strict();
 
 export const settingSchema = z.object({
   key: z.string().min(2).max(80),

@@ -38,6 +38,7 @@ const tones: Record<string, string> = {
   Inactive: "bg-[var(--color-danger)]/10 text-[var(--color-danger)]",
   JUNIOR: "bg-slate-100 text-slate-600",
   SENIOR: "bg-slate-100 text-slate-600",
+  MANAGER: "bg-indigo-100 text-indigo-800",
 } as const;
 
 export function Badge({

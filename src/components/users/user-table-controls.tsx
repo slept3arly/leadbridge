@@ -207,6 +207,7 @@ export function UserTableControls({
                     <option value="">All</option>
                     <option value="JUNIOR">Junior</option>
                     <option value="SENIOR">Senior</option>
+                    <option value="MANAGER">Manager</option>
                   </Select>
                 </div>
 

@@ -1,12 +1,13 @@
-import type { FollowUpPriority, UserRole } from "@/generated/prisma/client";
+import type { FollowUpPriority, UserRole, SalesPrivilege } from "@/generated/prisma/client";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ServiceError } from "@/lib/service-errors";
 import { parseFollowUpDate } from "@/lib/follow-up-date";
 import { activityEventService } from "@/services/activity-event.service";
 import { resolveFollowUpAssignee, salesFollowUpLeadScope } from "@/services/follow-up-policy";
+import { assertLeadReadAccess } from "@/services/lead-read-access";
 
-type Actor = { id: string; role: UserRole };
+type Actor = { id: string; role: UserRole; salesPrivilege?: SalesPrivilege | null };
 
 export class FollowUpService {
   private async transaction<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
@@ -139,7 +140,7 @@ export class FollowUpService {
   }
 
   async list(leadId: string, actor: Actor) {
-    await this.assertLeadAccess(leadId, actor);
+    await assertLeadReadAccess(leadId, actor);
     return prisma.followUp.findMany({
       where: { leadId },
       orderBy: [{ dueDate: "asc" }, { createdAt: "desc" }],

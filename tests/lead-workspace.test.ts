@@ -106,7 +106,7 @@ test("Lead Details keeps lead actions and embeds activity entry in the workspace
   assert.doesNotMatch(header, /onRecordProgress|Log Activity/);
   assert.match(header, /canArchive &&/);
   assert.match(header, /canDelete && onDelete/);
-  assert.match(workspace, /onEditActivity={!isAdmin \?/);
+  assert.match(workspace, /onEditActivity=\{!isAdmin && !readOnly \?/);
   assert.match(workspace, /onViewDetails=\{\(\) => setViewDetailsOpen\(true\)\}/);
   assert.match(workspace, /RecordProgressForm/);
   assert.doesNotMatch(workspace, /RecordProgressModal/);
@@ -148,7 +148,7 @@ test("View Details reuses the customer information display and existing edit flo
   assert.match(popup, /<h2 id="lead-view-details-title"[^>]*>View Details/);
   assert.match(popup, /<LeadInfoSection lead=\{lead\}/);
   assert.match(popup, /onClick=\{onEdit\}[^>]*data-autofocus/);
-  assert.match(workspace, /onEdit=\{\(\) => \{ setViewDetailsOpen\(false\); setEditLeadOpen\(true\); \}\}/);
+  assert.match(workspace, /onEdit=\{readOnly \? undefined : \(\) => \{ setViewDetailsOpen\(false\); setEditLeadOpen\(true\); \}\}/);
   assert.match(workspace, /<LeadEditModal[\s\S]*onSaved=\{refresh\}/);
   assert.match(info, /fields\.filter\(\(field\) => displayValue\(field\.value\)\.trim\(\) !== ""\)/);
   assert.match(info, /mailto:/);

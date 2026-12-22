@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { withApiAuthorization, handleApiError } from "@/lib/api";
 import { followUpService } from "@/services/follow-up.service";
 import { invalidateAfterMutation } from "@/lib/cache-tags";
+import { invalidateTeamDashboardsForUsers } from "@/services/team-cache-invalidation";
 import { z } from "zod";
 import { ACTIVITY_INTEREST_VALUES } from "@/lib/activity-options";
 import { activityReasonSchema } from "@/lib/validation";
@@ -41,6 +42,7 @@ export const POST = withApiAuthorization<{ params: Promise<{ id: string }> }>(un
     }, session.user);
 
     invalidateAfterMutation(session.user.id, result.affectedUserIds);
+    await invalidateTeamDashboardsForUsers(result.affectedUserIds);
 
     return NextResponse.json({
       completedFollowUp: result.completedFollowUp,

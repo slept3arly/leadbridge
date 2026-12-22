@@ -5,7 +5,7 @@ import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useNavigation } from "./NavigationProvider";
 import { NavigationSection } from "./NavigationSection";
-import { adminPrimaryOrder, salesPrimaryOrder } from "@/lib/navigation";
+import { adminPrimaryOrder, salesManagerPrimaryOrder, salesPrimaryOrder } from "@/lib/navigation";
 
 /**
  * SSR-safe media query hook.
@@ -31,15 +31,20 @@ function useIsDesktop() {
 }
 
 export function BottomNavigationMenu() {
-  const { menuOpen, closeMenu, groups, role } = useNavigation();
+  const { menuOpen, closeMenu, groups, role, salesCanManageTeam } = useNavigation();
   const isDesktop = useIsDesktop();
   const overlayRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const focusFrameRef = useRef<number | null>(null);
 
-  const primaryOrder = role === "ADMIN" ? adminPrimaryOrder : salesPrimaryOrder;
-  const visibleCount = isDesktop ? 5 : 3;
+  const isManagerDock = role === "SALES" && salesCanManageTeam;
+  const primaryOrder = role === "ADMIN"
+    ? adminPrimaryOrder
+    : isManagerDock
+      ? salesManagerPrimaryOrder
+      : salesPrimaryOrder;
+  const visibleCount = isManagerDock ? primaryOrder.length : isDesktop ? 5 : 3;
   const visibleHrefs = new Set(primaryOrder.slice(0, visibleCount));
 
   const filteredGroups = groups

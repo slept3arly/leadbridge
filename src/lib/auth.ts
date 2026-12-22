@@ -67,7 +67,12 @@ export const auth = betterAuth({
       salesPrivilege: {
         type: "string",
         required: false,
-        input: true,
+        input: false,
+      },
+      managerId: {
+        type: "string",
+        required: false,
+        input: false,
       },
     },
   },

@@ -19,17 +19,26 @@ type UserData = {
   email: string;
   role: string;
   salesPrivilege: string | null;
+  managerId?: string | null;
+  teamMemberCount?: number;
   active: boolean;
+};
+
+type ManagerOption = {
+  id: string;
+  name: string;
 };
 
 export function UserEditModal({
   open,
   onClose,
   user,
+  managers = [],
 }: {
   open: boolean;
   onClose: () => void;
   user?: UserData | null;
+  managers?: ManagerOption[];
 }) {
   const router = useRouter();
   const isEdit = !!user;
@@ -39,11 +48,15 @@ export function UserEditModal({
   const [email, setEmail] = useState(user?.email ?? "");
   const [role, setRole] = useState(user?.role ?? "SALES");
   const [salesPrivilege, setSalesPrivilege] = useState(user?.salesPrivilege ?? "JUNIOR");
+  const [managerId, setManagerId] = useState(user?.managerId ?? "");
   const [active, setActive] = useState(user?.active ?? true);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const dialogRef = useAccessibleDialog<HTMLDivElement>({ open, onClose, canClose: !pending && !confirmOpen });
+
+  const canAssignManager = role === "SALES" && (salesPrivilege === "JUNIOR" || salesPrivilege === "SENIOR");
+  const availableManagers = managers.filter((m) => m.id !== user?.id);
 
   const saveUser = async () => {
     setPending(true);
@@ -52,12 +65,18 @@ export function UserEditModal({
     try {
       if (isEdit) {
         const payload: Record<string, unknown> = { name, role, active };
-        if (role === "SALES") payload.salesPrivilege = salesPrivilege;
+        if (role === "SALES") {
+          payload.salesPrivilege = salesPrivilege;
+          payload.managerId = canAssignManager ? (managerId || null) : null;
+        }
         if (password) payload.password = password;
         await axios.patch(`/api/users/${user.id}`, payload);
       } else {
         const payload: Record<string, unknown> = { name, email, password, role };
-        if (role === "SALES") payload.salesPrivilege = salesPrivilege;
+        if (role === "SALES") {
+          payload.salesPrivilege = salesPrivilege;
+          payload.managerId = canAssignManager ? (managerId || null) : null;
+        }
         await axios.post("/api/users", payload);
       }
       toast.success(isEdit ? "User updated" : "User created");
@@ -156,9 +175,35 @@ export function UserEditModal({
 
             {role === "SALES" && (
               <FormField label="Sales Privilege" htmlFor="user-privilege">
-                <Select id="user-privilege" value={salesPrivilege} onChange={(e) => setSalesPrivilege(e.target.value)}>
+                <Select
+                  id="user-privilege"
+                  value={salesPrivilege}
+                  onChange={(e) => {
+                    const nextPrivilege = e.target.value;
+                    setSalesPrivilege(nextPrivilege);
+                    if (nextPrivilege === "MANAGER") setManagerId("");
+                  }}
+                >
                   <option value="JUNIOR">Junior</option>
                   <option value="SENIOR">Senior</option>
+                  <option value="MANAGER">Manager</option>
+                </Select>
+              </FormField>
+            )}
+
+            {isEdit && user.salesPrivilege === "MANAGER" && (user.teamMemberCount ?? 0) > 0 && (role !== "SALES" || salesPrivilege !== "MANAGER") && (
+              <p className="rounded-xl bg-amber-50 px-4 py-3 text-xs text-amber-800" role="alert">
+                This Manager still has {user.teamMemberCount} assigned team {user.teamMemberCount === 1 ? "member" : "members"}. Reassign or unassign them before changing this user&apos;s role or privilege.
+              </p>
+            )}
+
+            {canAssignManager && (
+              <FormField label="Assigned Manager" htmlFor="user-manager">
+                <Select id="user-manager" value={managerId} onChange={(e) => setManagerId(e.target.value)}>
+                  <option value="">Unassigned</option>
+                  {availableManagers.map((m) => (
+                    <option key={m.id} value={m.id}>{m.name}</option>
+                  ))}
                 </Select>
               </FormField>
             )}

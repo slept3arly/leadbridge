@@ -3,6 +3,7 @@ import { withApiAuthorization, apiError } from "@/lib/api";
 import { assignmentSchema } from "@/lib/validation";
 import { leadService } from "@/services/lead.service";
 import { mutateAndInvalidate } from "@/lib/cache-tags";
+import { invalidateTeamDashboardsForUsers } from "@/services/team-cache-invalidation";
 
 export const POST = withApiAuthorization<{ params: Promise<{ id: string }> }>("ADMIN", async (request, context, session) => {
   let body: unknown;
@@ -15,5 +16,6 @@ export const POST = withApiAuthorization<{ params: Promise<{ id: string }> }>("A
     () => leadService.assign(id, parsed.data.assignedUserId, session.user),
     (assignment) => assignment.affectedUserIds,
   );
+  await invalidateTeamDashboardsForUsers(result.affectedUserIds);
   return NextResponse.json(result.lead);
 });

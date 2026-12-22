@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSession, canAccessProtectedSession, type AppRole, type AppSession } from "@/lib/session";
+import { getSession, canAccessProtectedSession, type AppRole, type AppSalesPrivilege, type AppSession } from "@/lib/session";
 import { ServiceError } from "@/lib/service-errors";
 import { can, type Permission } from "@/lib/permissions";
 import { logger } from "@/lib/logger";
@@ -39,6 +39,30 @@ export function withPermissionAuthorization<C = unknown>(permission: Permission,
       return apiError("Account is not active.", 403);
     }
     if (!can(session.user, permission)) {
+      return apiError("You do not have permission to perform this action.", 403);
+    }
+    return handler(request, context, session);
+  };
+}
+
+export function withSalesPrivilegeAuthorization<C = unknown>(
+  privilege: AppSalesPrivilege | AppSalesPrivilege[],
+  handler: ApiHandler<C>,
+) {
+  return async (request: Request, context: C) => {
+    const session = await getSession();
+    if (!session) {
+      return apiError("Authentication required.", 401);
+    }
+    if (!canAccessProtectedSession(session)) {
+      return apiError("Account is not active.", 403);
+    }
+    if (session.user.role !== "SALES") {
+      return apiError("You do not have permission to perform this action.", 403);
+    }
+    const allowed = Array.isArray(privilege) ? privilege : [privilege];
+    const current = session.user.salesPrivilege ?? "JUNIOR";
+    if (!allowed.includes(current)) {
       return apiError("You do not have permission to perform this action.", 403);
     }
     return handler(request, context, session);

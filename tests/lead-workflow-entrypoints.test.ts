@@ -379,7 +379,10 @@ test("the obsolete Log Activity modal is absent and Record Progress owns interac
   assert.deepEqual(oldComponentReferences, []);
 
   const directProgressPosts = files.filter((path) => /axios\.post\(\s*`[^`]*\/activities`/.test(readFileSync(path, "utf8")));
-  assert.deepEqual(directProgressPosts.map((path) => relative(process.cwd(), path)), ["src/components/leads/record-progress-form.tsx"]);
+  assert.deepEqual(
+    directProgressPosts.map((path) => relative(process.cwd(), path).replaceAll("\\", "/")),
+    ["src/components/leads/record-progress-form.tsx"],
+  );
   const modalWrapper = readFileSync(join(process.cwd(), "src/components/leads/record-progress-modal.tsx"), "utf8");
   assert.match(modalWrapper, /<RecordProgressForm[\s\S]*mode="standalone"/);
 });

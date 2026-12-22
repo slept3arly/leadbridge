@@ -5,14 +5,18 @@ export function todayActivityTreeCtes({
   startOfToday,
   startOfTomorrow,
   assignedUserId,
+  assignedUserIds,
 }: {
   startOfToday: Date;
   startOfTomorrow: Date;
   assignedUserId?: string;
+  assignedUserIds?: string[];
 }) {
   const salesScope = assignedUserId
     ? Prisma.sql`AND lead."assignedUserId" = ${assignedUserId}`
-    : Prisma.empty;
+    : assignedUserIds?.length
+      ? Prisma.sql`AND lead."assignedUserId" IN (${Prisma.join(assignedUserIds)})`
+      : Prisma.empty;
 
   return Prisma.sql`
     WITH contact_events AS (

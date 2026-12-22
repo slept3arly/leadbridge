@@ -14,18 +14,24 @@ export default async function AdminUsersPage({
   const resolvedSearchParams = await searchParams;
   const defaultPageSize = (await settingsService.get<number>("default_page_size")) ?? 25;
   const query = parseListQuery(toSearchParams(resolvedSearchParams), { defaultPageSize });
-  const result = await userService.listPage(toSearchParams(resolvedSearchParams));
+  const [result, managers] = await Promise.all([
+    userService.listPage(toSearchParams(resolvedSearchParams)),
+    userService.listManagers(),
+  ]);
   const users = result.data as Array<{
     id: string;
     name: string;
     email: string;
     role: string;
     salesPrivilege: string | null;
+    managerId: string | null;
+    manager: { id: string; name: string } | null;
     active: boolean;
     createdAt: Date;
     lastLoginAt: Date | null;
     lastSeenAt: Date | null;
     assignedLeads: number;
+    teamMemberCount: number;
   }>;
 
   const tableInitial: Partial<TableQueryState> = {
@@ -47,11 +53,14 @@ export default async function AdminUsersPage({
     email: u.email,
     role: u.role,
     salesPrivilege: u.salesPrivilege,
+    managerId: u.managerId,
+    managerName: u.manager?.name ?? null,
     active: u.active,
     createdAt: u.createdAt.toISOString(),
     lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
     lastSeenAt: u.lastSeenAt?.toISOString() ?? null,
     assignedLeads: u.assignedLeads,
+    teamMemberCount: u.teamMemberCount,
   }));
 
   return (
@@ -68,6 +77,7 @@ export default async function AdminUsersPage({
       />
       <UsersPageContent
         users={serializedUsers}
+        managers={managers}
         initial={tableInitial}
         pagination={result.pagination}
         showExportShortcut

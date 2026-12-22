@@ -364,6 +364,7 @@ export function LeadDetailsModal({
   canArchive = false,
   canDelete = false,
   hideFollowUpActions = false,
+  readOnly = false,
   leadSources,
   onClose,
   onUpdate,
@@ -374,6 +375,7 @@ export function LeadDetailsModal({
   canArchive?: boolean;
   canDelete?: boolean;
   hideFollowUpActions?: boolean;
+  readOnly?: boolean;
   leadSources?: Array<{ id: string; name: string }>;
   onClose: () => void;
   onUpdate?: () => void;
@@ -600,9 +602,17 @@ export function LeadDetailsModal({
               onDelete={handleDelete}
               archiving={archivingConfirm}
               deleting={deletingConfirm}
-              canArchive={canArchive}
-              canDelete={canDelete}
+              canArchive={!readOnly && canArchive}
+              canDelete={!readOnly && canDelete}
             />
+
+            {readOnly && (
+              <div className="shrink-0 border-b border-indigo-200 bg-indigo-50 px-5 py-2 text-xs font-medium text-indigo-800 sm:px-6" role="status">
+                Read-only view — this lead is assigned to{" "}
+                <span className="font-semibold">{(lead.assignedUser as { name?: string } | null)?.name ?? "a team member"}</span>.
+                Editing, logging activity, notes, and follow-up changes are disabled.
+              </div>
+            )}
 
             <div role="tablist" aria-label="Lead workspace panels" className="grid shrink-0 grid-cols-2 border-b border-[var(--color-border)] bg-white lg:hidden">
               {(["history", "activity"] as const).map((tab, index) => (
@@ -619,7 +629,7 @@ export function LeadDetailsModal({
                   onKeyDown={(event) => handleWorkspaceTabKeyDown(event, index)}
                   className={`min-h-12 border-b-2 px-3 py-3 text-sm font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand)] ${activeWorkspaceTab === tab ? "border-[var(--color-brand)] text-[var(--color-brand)]" : "border-transparent text-[var(--color-muted)] hover:text-[var(--color-ink)]"}`}
                 >
-                  {tab === "history" ? "History" : "Log Activity"}
+                  {tab === "history" ? "History" : readOnly ? "Follow-ups" : "Log Activity"}
                 </button>
               ))}
             </div>
@@ -643,7 +653,7 @@ export function LeadDetailsModal({
                   <div tabIndex={0} className="workspace-panel-scroll min-h-0 min-w-0 flex-1 overflow-y-auto bg-[var(--color-panel)] px-5 py-5 sm:px-6 sm:py-6">
                     <DailyHistory
                       activityEvents={workspaceEvents}
-                      onEditActivity={!isAdmin ? (id) => {
+                      onEditActivity={!isAdmin && !readOnly ? (id) => {
                         const event = activityEvents.find((item) => item.entries.some((entry) => entry.id === id));
                         if (event) setEditActivity(event);
                       } : undefined}
@@ -679,72 +689,94 @@ export function LeadDetailsModal({
                   tabIndex={0}
                   className={`${activeWorkspaceTab === "activity" ? "flex" : "hidden"} min-h-0 min-w-0 flex-col overflow-hidden bg-white lg:flex`}
                 >
-                  <RecordProgressForm
-                    key={`embedded-progress:${leadId}`}
-                    mode="embedded"
-                    leadId={leadId}
-                    lead={leadDraft}
-                    pendingFollowUps={allFollowUps}
-                    initialFollowUpSchedule={progressScheduleDraft}
-                    followUpManagement={
-                      <FollowUpsColumn
-                        followUps={allFollowUps}
-                        currentUserId={currentUserId}
-                        hideActions={hideFollowUpActions}
-                        onComplete={focusActivityForm}
-                        onReschedule={(id) => {
-                          const fu = allFollowUps.find((item) => item.id === id);
-                          if (fu) setRescheduleFollowUp({ id: fu.id, dueDate: fu.dueDate, dueTime: fu.dueTime });
-                        }}
-                        onDelete={handleDeleteFollowUp}
-                      />
-                    }
-                    onSaved={async () => {
-                      await refresh();
-                      setProgressScheduleDraft(null);
-                      if (onUpdate) onUpdate();
-                    }}
-                  />
+                  {readOnly ? (
+                    <>
+                      <header className="flex h-14 shrink-0 items-center border-b border-[var(--color-border)] bg-white/95 px-5 backdrop-blur sm:px-6">
+                        <h3 id="workspace-activity-title" className="text-base leading-6 font-semibold text-[var(--color-ink)]">Follow-ups</h3>
+                      </header>
+                      <div tabIndex={0} className="workspace-panel-scroll min-h-0 min-w-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6 sm:py-6">
+                        <FollowUpsColumn
+                          followUps={allFollowUps}
+                          currentUserId={currentUserId}
+                          hideActions
+                          onComplete={() => {}}
+                          onReschedule={() => {}}
+                          onDelete={() => {}}
+                        />
+                      </div>
+                    </>
+                  ) : (
+                    <RecordProgressForm
+                      key={`embedded-progress:${leadId}`}
+                      mode="embedded"
+                      leadId={leadId}
+                      lead={leadDraft}
+                      pendingFollowUps={allFollowUps}
+                      initialFollowUpSchedule={progressScheduleDraft}
+                      followUpManagement={
+                        <FollowUpsColumn
+                          followUps={allFollowUps}
+                          currentUserId={currentUserId}
+                          hideActions={hideFollowUpActions}
+                          onComplete={focusActivityForm}
+                          onReschedule={(id) => {
+                            const fu = allFollowUps.find((item) => item.id === id);
+                            if (fu) setRescheduleFollowUp({ id: fu.id, dueDate: fu.dueDate, dueTime: fu.dueTime });
+                          }}
+                          onDelete={handleDeleteFollowUp}
+                        />
+                      }
+                      onSaved={async () => {
+                        await refresh();
+                        setProgressScheduleDraft(null);
+                        if (onUpdate) onUpdate();
+                      }}
+                    />
+                  )}
                 </section>
             </div>
           </>
         )}
       </div>
 
-      <ScheduleFollowUpModal
-        key={`lead:${leadId}:schedule-follow-up:${scheduleFollowUpOpen ? "open" : "closed"}`}
-        open={scheduleFollowUpOpen}
-        leadId={leadId}
-        onClose={() => setScheduleFollowUpOpen(false)}
-        onSaved={refresh}
-        onRecordProgress={(date, time) => { setScheduleFollowUpOpen(false); setProgressScheduleDraft({ date, time }); focusActivityForm(); }}
-      />
+      {!readOnly && (
+        <>
+          <ScheduleFollowUpModal
+            key={`lead:${leadId}:schedule-follow-up:${scheduleFollowUpOpen ? "open" : "closed"}`}
+            open={scheduleFollowUpOpen}
+            leadId={leadId}
+            onClose={() => setScheduleFollowUpOpen(false)}
+            onSaved={refresh}
+            onRecordProgress={(date, time) => { setScheduleFollowUpOpen(false); setProgressScheduleDraft({ date, time }); focusActivityForm(); }}
+          />
 
 
-      <EditActivityModal
-        key={`lead:${leadId}:edit-activity:${editActivity?.id ?? "none"}:${editActivity ? "open" : "closed"}`}
-        open={!!editActivity}
-        activity={editActivity}
-        onClose={() => setEditActivity(null)}
-        onSave={handleEditActivity}
-      />
+          <EditActivityModal
+            key={`lead:${leadId}:edit-activity:${editActivity?.id ?? "none"}:${editActivity ? "open" : "closed"}`}
+            open={!!editActivity}
+            activity={editActivity}
+            onClose={() => setEditActivity(null)}
+            onSave={handleEditActivity}
+          />
 
-      <RescheduleModal
-        key={`lead:${leadId}:reschedule-follow-up:${rescheduleFollowUp?.id ?? "none"}:${rescheduleFollowUp ? "open" : "closed"}`}
-        open={!!rescheduleFollowUp}
-        followUp={rescheduleFollowUp}
-        onClose={() => setRescheduleFollowUp(null)}
-        onSaved={refresh}
-      />
+          <RescheduleModal
+            key={`lead:${leadId}:reschedule-follow-up:${rescheduleFollowUp?.id ?? "none"}:${rescheduleFollowUp ? "open" : "closed"}`}
+            open={!!rescheduleFollowUp}
+            followUp={rescheduleFollowUp}
+            onClose={() => setRescheduleFollowUp(null)}
+            onSaved={refresh}
+          />
+        </>
+      )}
 
       {lead && <LeadDetailsPopup
         open={viewDetailsOpen}
         lead={lead as unknown as Parameters<typeof LeadInfoSection>[0]["lead"]}
         onClose={() => setViewDetailsOpen(false)}
-        onEdit={() => { setViewDetailsOpen(false); setEditLeadOpen(true); }}
+        onEdit={readOnly ? undefined : () => { setViewDetailsOpen(false); setEditLeadOpen(true); }}
       />}
 
-      {lead && (
+      {lead && !readOnly && (
         <LeadEditModal
           open={editLeadOpen}
           onClose={() => setEditLeadOpen(false)}

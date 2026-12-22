@@ -100,6 +100,8 @@ await prisma.$transaction(async (tx) => {
 
 The initial activity actor is always the authenticated caller. Follow-up assignment is derived from the lead owner and never accepted from the workflow payload. Cache invalidation runs only after a successful transaction and includes affected Sales-user dashboard/attention tags when Admin works on their lead. Activity, Note, and standalone follow-up API routes remain available for their supported edit, historical, compatibility, and schedule-only behaviors; primary interaction creation and task completion in the UI use the unified workflows.
 
+The Manager team dashboard is cached by authenticated Manager and selected direct report, with `TAG.TEAM_DASHBOARD(managerId)` invalidating all member views for that Manager. A selected member is validated against the Manager's current direct, non-deleted Junior/Senior reports. Lead, activity, follow-up, note, and user-management mutations invalidate affected Manager tags after successful writes; ownership changes invalidate both prior and current team owners. Team pipeline metrics include archived leads, while the activity tree explicitly excludes archived leads. Team Leads filters use `filter.<name>` query parameters and are applied to rows and counts before pagination.
+
 ### Denormalized Field Maintenance
 
 `FollowUpService.recalculateLeadFollowUpFields()` runs inside transactions whenever follow-ups change:

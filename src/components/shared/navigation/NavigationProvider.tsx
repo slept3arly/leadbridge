@@ -18,6 +18,7 @@ import {
 
 type NavContextValue = {
   role: "ADMIN" | "SALES";
+  salesCanManageTeam: boolean;
   menuOpen: boolean;
   openMenu: () => void;
   closeMenu: () => void;
@@ -39,16 +40,21 @@ export function useNavigation() {
 export function NavigationProvider({
   role,
   salesCanExportLeads = false,
+  salesCanManageTeam = false,
   children,
 }: {
   role: "ADMIN" | "SALES";
   salesCanExportLeads?: boolean;
+  salesCanManageTeam?: boolean;
   children: ReactNode;
 }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const groups = useMemo(() => getNavigation(role, salesCanExportLeads), [role, salesCanExportLeads]);
+  const groups = useMemo(
+    () => getNavigation(role, salesCanExportLeads, salesCanManageTeam),
+    [role, salesCanExportLeads, salesCanManageTeam],
+  );
 
   const flattened = useMemo(() => flattenNav(groups), [groups]);
 
@@ -67,6 +73,7 @@ export function NavigationProvider({
   const value = useMemo<NavContextValue>(
     () => ({
       role,
+      salesCanManageTeam,
       menuOpen,
       openMenu,
       closeMenu,
@@ -76,7 +83,7 @@ export function NavigationProvider({
       groups,
       isActive,
     }),
-    [role, menuOpen, openMenu, closeMenu, toggleMenu, pathname, flattened, groups, isActive],
+    [role, salesCanManageTeam, menuOpen, openMenu, closeMenu, toggleMenu, pathname, flattened, groups, isActive],
   );
 
   return <NavContext.Provider value={value}>{children}</NavContext.Provider>;

@@ -34,7 +34,7 @@ export type ExportWorkspaceSelection = {
   userRole: "" | "ADMIN" | "SALES";
   userActive: "all" | "true" | "false";
   userBanned: "all" | "true" | "false";
-  userSalesPrivilege: "" | "JUNIOR" | "SENIOR";
+  userSalesPrivilege: "" | "JUNIOR" | "SENIOR" | "MANAGER";
   userDesignation: string;
   providerActive: "true" | "false" | "all";
   providerType: string;

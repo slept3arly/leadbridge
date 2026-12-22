@@ -14,29 +14,29 @@ export type ExportScopePolicy =
 
 export type ExportAuthorization = {
   admin: true;
-  sales: "DENIED" | { permission: Permission.EXPORT_LEADS; privilege: "SENIOR" };
+  sales: "DENIED" | { permission: Permission.EXPORT_LEADS; privileges: readonly ("SENIOR" | "MANAGER")[] };
   scope: ExportScopePolicy;
 };
 
 export const EXPORT_AUTHORIZATION = {
   leads: {
     admin: true,
-    sales: { permission: Permission.EXPORT_LEADS, privilege: "SENIOR" },
+    sales: { permission: Permission.EXPORT_LEADS, privileges: ["SENIOR", "MANAGER"] },
     scope: "ORGANIZATION_NON_DELETED_LEADS",
   },
   activities: {
     admin: true,
-    sales: { permission: Permission.EXPORT_LEADS, privilege: "SENIOR" },
+    sales: { permission: Permission.EXPORT_LEADS, privileges: ["SENIOR", "MANAGER"] },
     scope: "ACTIVITIES_FOR_VISIBLE_LEADS",
   },
   "follow-ups": {
     admin: true,
-    sales: { permission: Permission.EXPORT_LEADS, privilege: "SENIOR" },
+    sales: { permission: Permission.EXPORT_LEADS, privileges: ["SENIOR", "MANAGER"] },
     scope: "FOLLOW_UPS_FOR_VISIBLE_LEADS_ASSIGNED_TO_ACTOR",
   },
   notes: {
     admin: true,
-    sales: { permission: Permission.EXPORT_LEADS, privilege: "SENIOR" },
+    sales: { permission: Permission.EXPORT_LEADS, privileges: ["SENIOR", "MANAGER"] },
     scope: "NOTES_FOR_VISIBLE_LEADS",
   },
   users: { admin: true, sales: "DENIED", scope: "ORGANIZATION_USERS" },
@@ -54,7 +54,7 @@ export function canExportCategory(actor: ExportActor, category: ExportCategoryPo
   if (actor.role === "ADMIN") return authorization.admin;
   if (actor.role !== "SALES" || authorization.sales === "DENIED") return false;
   const privilege = actor.salesPrivilege ?? "JUNIOR";
-  return privilege === authorization.sales.privilege && can(actor, authorization.sales.permission);
+  return (authorization.sales.privileges as readonly string[]).includes(privilege) && can(actor, authorization.sales.permission);
 }
 
 export function getExportScopePolicy(category: ExportCategoryPolicyId): ExportScopePolicy {

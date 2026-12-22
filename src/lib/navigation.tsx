@@ -10,6 +10,7 @@ import {
   ClipboardList,
   CircleUser,
   Download,
+  Users,
 } from "lucide-react";
 
 const iconProps = { size: 22, strokeWidth: 1.5 };
@@ -39,6 +40,15 @@ export const salesPrimaryOrder = [
   "/sales",
   "/sales/my-leads",
   "/sales/tasks",
+  "/sales/exports",
+  "/sales/profile",
+];
+
+export const salesManagerPrimaryOrder = [
+  "/sales",
+  "/sales/my-leads",
+  "/sales/tasks",
+  "/sales/team",
   "/sales/exports",
   "/sales/profile",
 ];
@@ -74,12 +84,24 @@ export const adminNavigation: NavGroup[] = [
   },
 ];
 
-export function getNavigation(role: "ADMIN" | "SALES", salesCanExportLeads = false): NavGroup[] {
+export function getNavigation(
+  role: "ADMIN" | "SALES",
+  salesCanExportLeads = false,
+  salesCanManageTeam = false,
+): NavGroup[] {
   if (role === "ADMIN") return adminNavigation;
-  if (!salesCanExportLeads) return salesNavigation;
-  return salesNavigation.map((group) => group.title === "Sales"
-    ? { ...group, items: [...group.items, { href: "/sales/exports", label: "Exports", icon: <Download {...iconProps} /> }] }
-    : group);
+  if (!salesCanExportLeads && !salesCanManageTeam) return salesNavigation;
+  return salesNavigation.map((group) => {
+    if (group.title !== "Sales") return group;
+    const extra: NavItem[] = [];
+    if (salesCanManageTeam) {
+      extra.push({ href: "/sales/team", label: "Team", icon: <Users {...iconProps} /> });
+    }
+    if (salesCanExportLeads) {
+      extra.push({ href: "/sales/exports", label: "Exports", icon: <Download {...iconProps} /> });
+    }
+    return { ...group, items: [...group.items, ...extra] };
+  });
 }
 
 export const salesNavigation: NavGroup[] = [

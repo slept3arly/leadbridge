@@ -3,6 +3,7 @@ import { withApiAuthorization, apiError, handleApiError } from "@/lib/api";
 import { followUpSchema } from "@/lib/validation";
 import { followUpService } from "@/services/follow-up.service";
 import { invalidateAfterMutation } from "@/lib/cache-tags";
+import { invalidateTeamDashboardsForUsers } from "@/services/team-cache-invalidation";
 
 export const GET = withApiAuthorization<{ params: Promise<{ id: string }> }>(undefined, async (_request, context, session) => {
   const { id } = await context.params;
@@ -20,6 +21,7 @@ export const POST = withApiAuthorization<{ params: Promise<{ id: string }> }>(un
   try {
     const result = await followUpService.create(parsed.data, session.user);
     invalidateAfterMutation(session.user.id, result.affectedUserIds);
+    await invalidateTeamDashboardsForUsers(result.affectedUserIds);
     return NextResponse.json(result.followUp, { status: 201 });
   } catch (error) {
     return handleApiError(error, "Failed to schedule follow-up");

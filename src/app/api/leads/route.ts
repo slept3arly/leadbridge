@@ -5,6 +5,7 @@ import { parseListQuery } from "@/lib/query-builder";
 import { leadService } from "@/services/lead.service";
 import { leadWorkflowService } from "@/services/lead-workflow.service";
 import { mutateAndInvalidate } from "@/lib/cache-tags";
+import { invalidateTeamDashboardsForUsers } from "@/services/team-cache-invalidation";
 import { Permission } from "@/lib/permissions";
 
 export const GET = withApiAuthorization(undefined, async (request, _context, session) => {
@@ -30,6 +31,7 @@ export const POST = withPermissionAuthorization(Permission.CREATE_LEAD, async (r
     if (result.status === "skipped") {
       return NextResponse.json({ error: result.reason }, { status: 409 });
     }
+    await invalidateTeamDashboardsForUsers(result.affectedUserIds);
     return NextResponse.json(result.lead, { status: 201 });
   } catch (error) {
     return handleApiError(error, "Failed to create lead");

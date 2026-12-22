@@ -3,6 +3,7 @@ import { withApiAuthorization, apiError, handleApiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { validateActivityOutcomePatch } from "@/lib/validation";
 import { invalidateAfterMutation } from "@/lib/cache-tags";
+import { invalidateTeamDashboardsForUsers } from "@/services/team-cache-invalidation";
 import { z } from "zod";
 import { activityReasonSchema } from "@/lib/validation";
 import { ACTIVITY_INTEREST_VALUES } from "@/lib/activity-options";
@@ -84,6 +85,7 @@ export const PATCH = withApiAuthorization<{ params: Promise<{ id: string }> }>(u
       include: { event: { include: { actor: { select: { id: true, name: true } } } } },
     });
     invalidateAfterMutation(session.user.id);
+    await invalidateTeamDashboardsForUsers([session.user.id, event.actorId]);
     return NextResponse.json(updated);
   } catch (error) {
     return handleApiError(error, "Failed to update activity");
