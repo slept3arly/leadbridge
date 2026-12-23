@@ -3,6 +3,7 @@ import type { ExportSchema } from "@/lib/export/schema";
 
 const thinBorder = { style: "thin" as const, color: { argb: "FFD7DEE8" } };
 const groupBorder = { style: "medium" as const, color: { argb: "FFB8C4D2" } };
+const highlightedDataFill = { type: "pattern" as const, pattern: "solid" as const, fgColor: { argb: "FFE2E8F0" } };
 
 function setCellValue(cell: ExcelJS.Cell, value: unknown, dataType: string): void {
   if (dataType === "date" && typeof value === "string") {
@@ -101,6 +102,7 @@ export async function generateXlsx<Row>(schema: ExportSchema<Row>, rows: readonl
       columns.forEach((column, index) => {
         const cell = worksheetRow.getCell(index + 1);
         setCellValue(cell, column.value(record, rowIndex), column.dataType);
+        if (column.spreadsheet?.highlight) cell.fill = highlightedDataFill;
         cell.alignment = { vertical: "middle", horizontal: column.dataType === "number" ? "right" : "left" };
         cell.border = {
           bottom: thinBorder,

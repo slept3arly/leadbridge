@@ -181,6 +181,16 @@ test("Monthly Daily Activity XLSX reads back the exact 16-column grouped layout 
   assert.equal(worksheet.getCell("E3").value, 1);
   assert.equal(worksheet.getCell("D3").type, ExcelJS.ValueType.Number);
   assert.equal(worksheet.getCell("E3").type, ExcelJS.ValueType.Number);
+  const fillColor = (address: string) => {
+    const fill = worksheet.getCell(address).fill;
+    return fill.type === "pattern" ? fill.fgColor?.argb : undefined;
+  };
+  for (const address of ["D3", "E3", "F3", "G3", "D4", "E4", "F4", "G4"]) {
+    assert.equal(fillColor(address), "FFE2E8F0", `${address} should highlight the Old, Converted, or New Lead data columns`);
+  }
+  for (const address of ["A3", "B3", "C3", "H3", "I3", "J3", "K3", "L3", "M3", "N3", "O3", "P3"]) {
+    assert.equal(fillColor(address), undefined, `${address} must not receive the highlight fill`);
+  }
   assert.match(String(worksheet.getCell("F2").note), /Report-only metric/);
   assert.equal(worksheet.getCell("F3").value, 1);
   assert.equal(worksheet.getCell("G3").value, 2);

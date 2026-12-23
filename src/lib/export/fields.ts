@@ -1,6 +1,6 @@
 export type ExportValueKind = "text" | "enum" | "boolean" | "number" | "date" | "date-time";
 export type ExportSensitivity = "business" | "personal" | "operational" | "sensitive";
-export type ExportSpreadsheetPresentation = { width?: number; note?: string; group?: { id: string; label: string; subheader: string } };
+export type ExportSpreadsheetPresentation = { width?: number; note?: string; highlight?: boolean; group?: { id: string; label: string; subheader: string } };
 
 export type ExportFieldDefinition = {
   id: string;
@@ -185,10 +185,10 @@ export const EXPORT_FIELDS = {
     field("serialNumber", "S.No.", "Generated sequential row number", "number", "operational", true, { selectable: false, spreadsheet: { width: 9 } }),
     field("date", "Date", "UTC calendar date", "date", "operational", true, { selectable: false, spreadsheet: { width: 14 } }),
     field("workedLeadsToday", "Worked Leads Today", "Dashboard: distinct leads with qualifying CALL/WHATSAPP interaction", "number", "business", true, { selectable: false, spreadsheet: { width: 20 } }),
-    field("oldLeadCount", "Old Lead", "Dashboard Old branch: distinct qualifying leads worked on date", "number", "business", true, { selectable: false, spreadsheet: { width: 14 } }),
-    field("convertedLeadCount", "Converted Lead", "Dashboard Converted branch: distinct qualifying leads worked on date", "number", "business", true, { selectable: false, spreadsheet: { width: 16 } }),
-    field("reportOnlyNewLeadFollowUp", "New Lead - Follow-up (Report-only)", "Completed follow-up entry linked to a qualifying New lead interaction; not a Dashboard tree metric", "number", "business", true, { selectable: false, spreadsheet: { width: 18, note: "Report-only metric: a qualifying New lead interaction has a linked completed follow-up entry on the same event. This is not a Dashboard Daily Activity node.", group: { id: "newLead", label: "New Lead", subheader: "Follow-up" } } }),
-    field("newLeadCreatedTodayCount", "New Lead - Created", "Current New leads created on this UTC date", "number", "business", true, { selectable: false, spreadsheet: { width: 14, group: { id: "newLead", label: "New Lead", subheader: "Created" } } }),
+    field("oldLeadCount", "Old Lead", "Dashboard Old branch: distinct qualifying leads worked on date", "number", "business", true, { selectable: false, spreadsheet: { width: 14, highlight: true } }),
+    field("convertedLeadCount", "Converted Lead", "Dashboard Converted branch: distinct qualifying leads worked on date", "number", "business", true, { selectable: false, spreadsheet: { width: 16, highlight: true } }),
+    field("reportOnlyNewLeadFollowUp", "New Lead - Follow-up (Report-only)", "Completed follow-up entry linked to a qualifying New lead interaction; not a Dashboard tree metric", "number", "business", true, { selectable: false, spreadsheet: { width: 18, highlight: true, note: "Report-only metric: a qualifying New lead interaction has a linked completed follow-up entry on the same event. This is not a Dashboard Daily Activity node.", group: { id: "newLead", label: "New Lead", subheader: "Follow-up" } } }),
+    field("newLeadCreatedTodayCount", "New Lead - Created", "Current New leads created on this UTC date", "number", "business", true, { selectable: false, spreadsheet: { width: 14, highlight: true, group: { id: "newLead", label: "New Lead", subheader: "Created" } } }),
     field("detailSharedOld", "Detail Shared - Old", "Distinct Old leads whose latest successful daily response is Detail Shared", "number", "business", true, { selectable: false, spreadsheet: { width: 12, group: { id: "detailShared", label: "Detail Shared", subheader: "Old" } } }),
     field("detailSharedNew", "Detail Shared - New", "Distinct New leads whose latest successful daily response is Detail Shared", "number", "business", true, { selectable: false, spreadsheet: { width: 12, group: { id: "detailShared", label: "Detail Shared", subheader: "New" } } }),
     field("detailSharedTotal", "Detail Shared - Total", "Detail Shared Old plus New", "number", "business", true, { selectable: false, spreadsheet: { width: 12, group: { id: "detailShared", label: "Detail Shared", subheader: "Total" } } }),
