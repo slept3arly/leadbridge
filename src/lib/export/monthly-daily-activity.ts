@@ -7,8 +7,19 @@ export type MonthlyDailyActivityDateRange = {
 export type MonthlyDailyActivityRow = {
   date: string;
   workedLeadsToday: number;
-  newLeadFollowUp: number;
-  newLeadCreated: number;
+  reportOnlyNewLeadFollowUp: number;
+  newLeadCount: number;
+  newLeadCallCount: number;
+  newLeadWhatsAppCount: number;
+  newLeadRespondedCount: number;
+  newLeadNoResponseCount: number;
+  newLeadInterestedCount: number;
+  newLeadNotInterestedCount: number;
+  newLeadDetailSharedCount: number;
+  newLeadPositiveCount: number;
+  newLeadOrderedCount: number;
+  newLeadCreatedTodayCount: number;
+  newLeadCreatedBeforeTodayCount: number;
   detailSharedOld: number;
   detailSharedNew: number;
   detailSharedTotal: number;
@@ -18,6 +29,26 @@ export type MonthlyDailyActivityRow = {
   orderedOld: number;
   orderedNew: number;
   orderedTotal: number;
+  oldLeadCount: number;
+  oldLeadCallCount: number;
+  oldLeadWhatsAppCount: number;
+  oldLeadRespondedCount: number;
+  oldLeadNoResponseCount: number;
+  oldLeadInterestedCount: number;
+  oldLeadNotInterestedCount: number;
+  oldLeadDetailSharedCount: number;
+  oldLeadPositiveCount: number;
+  oldLeadOrderedCount: number;
+  convertedLeadCount: number;
+  convertedLeadCallCount: number;
+  convertedLeadWhatsAppCount: number;
+  convertedLeadRespondedCount: number;
+  convertedLeadNoResponseCount: number;
+  convertedLeadInterestedCount: number;
+  convertedLeadNotInterestedCount: number;
+  convertedLeadDetailSharedCount: number;
+  convertedLeadPositiveCount: number;
+  convertedLeadOrderedCount: number;
 };
 
 /** Current UTC calendar month through today, with a half-open upper boundary. */

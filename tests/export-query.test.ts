@@ -46,13 +46,12 @@ test("server export authorization permits only category policy and rejects plann
   assert.throws(() => authorizeExportCategory(admin, "activities"), (error) => error instanceof ServiceError && error.status === 404);
 });
 
-test("monthly activity query joins the mapped PostgreSQL users table", () => {
+test("monthly activity resolves authenticated Sales scopes and uses the shared tree aggregation", () => {
   const source = readFileSync(join(process.cwd(), "src/services/export/query.service.ts"), "utf8");
-  assert.match(source, /INNER JOIN "users" owner/);
-  assert.doesNotMatch(source, /INNER JOIN "User" owner/);
-  assert.match(source, /worked_entries AS \([\s\S]*?event\."occurredAt" >= days\."dayStart"[\s\S]*?entry\."type" IN \('CALL', 'WHATSAPP'\)/);
-  assert.match(source, /COALESCE\(worked\."workedLeadsToday", 0\)/);
-  assert.doesNotMatch(source.match(/worked_entries AS \([\s\S]*?\), worked_totals AS/)?.[0] ?? "", /entry\."response" IS NOT NULL/);
+  assert.match(source, /actor\.role === "ADMIN"[\s\S]*actor\.salesPrivilege/);
+  assert.match(source, /activityTreeRangeSql\(\{/);
+  assert.match(source, /role: "SALES", isDeleted: false/);
+  assert.doesNotMatch(source, /worked_entries AS/);
 });
 
 test("lead scope is server-owned and cannot be widened with client assignees", () => {

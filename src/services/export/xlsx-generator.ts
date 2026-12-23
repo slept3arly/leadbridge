@@ -34,6 +34,7 @@ export async function generateXlsx<Row>(schema: ExportSchema<Row>, rows: readonl
     const worksheet = workbook.addWorksheet(worksheetSchema.name);
     const columns = worksheetSchema.columns;
     const headerRows = worksheetSchema.freezeHeaderRows ?? 1;
+    const freezeColumns = worksheetSchema.freezeColumns ?? 0;
 
     worksheet.columns = columns.map((column) => ({
       key: column.id,
@@ -41,9 +42,9 @@ export async function generateXlsx<Row>(schema: ExportSchema<Row>, rows: readonl
     }));
     worksheet.views = [{
       state: "frozen",
-      xSplit: worksheetSchema.freezeColumns ?? 0,
+      xSplit: freezeColumns,
       ySplit: headerRows,
-      topLeftCell: `A${headerRows + 1}`,
+      topLeftCell: `${worksheet.getColumn(freezeColumns + 1).letter}${headerRows + 1}`,
       showGridLines: false,
     }];
 
@@ -71,7 +72,9 @@ export async function generateXlsx<Row>(schema: ExportSchema<Row>, rows: readonl
       top.getCell(groupStartColumn).value = group.label;
       for (let groupOffset = columnOffset; groupOffset < groupEndOffset; groupOffset += 1) {
         const groupedColumn = columns[groupOffset]!;
-        sub!.getCell(groupOffset + 1).value = groupedColumn.spreadsheet?.group?.subheader ?? groupedColumn.header;
+        const subheaderCell = sub!.getCell(groupOffset + 1);
+        subheaderCell.value = groupedColumn.spreadsheet?.group?.subheader ?? groupedColumn.header;
+        if (groupedColumn.spreadsheet?.note) subheaderCell.note = groupedColumn.spreadsheet.note;
       }
       columnOffset = groupEndOffset;
     }

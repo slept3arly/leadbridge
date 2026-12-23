@@ -36,10 +36,12 @@ test("category registry contains the stable identifiers and current/planned avai
     "leads", "activities", "follow-ups", "notes", "users", "providers", "connectors", "sync-history", "reports", "monthly-daily-activity",
   ]);
   assert.deepEqual(Object.keys(EXPORT_CATEGORIES), [...EXPORT_CATEGORY_IDS]);
-  assert.deepEqual(
-    MONTHLY_DAILY_ACTIVITY_CSV_HEADERS,
-    EXPORT_FIELDS["monthly-daily-activity"].map((item) => item.header),
-  );
+  assert.deepEqual(MONTHLY_DAILY_ACTIVITY_CSV_HEADERS, [
+    "S.No.", "Date", "Worked Leads Today", "New Lead - Follow-up", "New Lead - Created",
+    "Detail Shared - Old", "Detail Shared - New", "Detail Shared - Total",
+    "Positive - Old", "Positive - New", "Positive - Total",
+    "Ordered - Old", "Ordered - New", "Ordered - Total",
+  ]);
   assert.equal(EXPORT_CATEGORIES["monthly-daily-activity"].columnSelection, false);
   assert.equal(EXPORT_CATEGORIES["monthly-daily-activity"].kind, "aggregate");
 

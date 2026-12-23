@@ -3,7 +3,6 @@ import { EXPORT_FIELDS, getDefaultExportColumns, resolveExportColumns } from "@/
 import { sanitizeSyncErrorDiagnostic } from "@/lib/sync-error";
 import { ExportDeliveryError, type CsvExportRecord } from "@/services/export/csv-stream";
 import type { MonthlyDailyActivityRow } from "@/lib/export/monthly-daily-activity";
-import { MONTHLY_DAILY_ACTIVITY_EXPORT_SCHEMA, toMonthlyDailyActivityExportRows } from "@/lib/export/monthly-daily-activity-schema";
 
 export function getExportCsvHeaders(category: "leads" | "users" | "providers", requested?: readonly string[]): string[] {
   const columns = resolveExportColumns(category, requested);
@@ -18,14 +17,36 @@ export const EXPORT_CSV_HEADERS = {
   "sync-history": ["Run ID", "Connector", "Type", "Status", "Started At", "Completed At", "Records Seen", "Created", "Updated", "Skipped", "Error"],
 } as const;
 
-export const MONTHLY_DAILY_ACTIVITY_CSV_HEADERS = MONTHLY_DAILY_ACTIVITY_EXPORT_SCHEMA.columns.map(({ header }) => header);
+// Preserve the existing flat CSV contract. The grouped XLSX has its own
+// presentation schema and adds the Old Lead root metric as a workbook column.
+export const MONTHLY_DAILY_ACTIVITY_CSV_HEADERS = [
+  "S.No.", "Date", "Worked Leads Today", "New Lead - Follow-up", "New Lead - Created",
+  "Detail Shared - Old", "Detail Shared - New", "Detail Shared - Total",
+  "Positive - Old", "Positive - New", "Positive - Total",
+  "Ordered - Old", "Ordered - New", "Ordered - Total",
+] as const;
 
 export async function* serializeMonthlyDailyActivityCsvRecords(
   rows: readonly MonthlyDailyActivityRow[],
 ): AsyncGenerator<CsvExportRecord> {
-  yield { csv: serialize(MONTHLY_DAILY_ACTIVITY_CSV_HEADERS), dataRows: 0 };
-  for (const row of toMonthlyDailyActivityExportRows(rows)) {
-    yield { csv: serialize(MONTHLY_DAILY_ACTIVITY_EXPORT_SCHEMA.columns.map((column, index) => column.value(row, index))) };
+  yield { csv: serialize([...MONTHLY_DAILY_ACTIVITY_CSV_HEADERS]), dataRows: 0 };
+  for (const [index, row] of rows.entries()) {
+    yield { csv: serialize([
+      index + 1,
+      row.date,
+      row.workedLeadsToday,
+      row.reportOnlyNewLeadFollowUp,
+      row.newLeadCreatedTodayCount,
+      row.detailSharedOld,
+      row.detailSharedNew,
+      row.detailSharedTotal,
+      row.positiveOld,
+      row.positiveNew,
+      row.positiveTotal,
+      row.orderedOld,
+      row.orderedNew,
+      row.orderedTotal,
+    ]) };
   }
 }
 

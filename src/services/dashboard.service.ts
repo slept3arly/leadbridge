@@ -4,7 +4,7 @@ import { startOfTodayUTC, endOfTodayUTC } from "@/lib/utils";
 import { reportService } from "./report.service";
 import { salesFollowUpLeadScope } from "@/services/follow-up-policy";
 import { LEAD_STATUSES } from "@/lib/lead-constants";
-import { todayActivityTreeCtes } from "@/lib/activity-tree-query";
+import { activityTreeRangeSql, type ActivityTreeRangeRow } from "@/lib/activity-tree-query";
 import { ServiceError } from "@/lib/service-errors";
 import {
   buildEmptyTeamDashboard,
@@ -33,24 +33,9 @@ type SalesActivityMetricRow = {
   notInterested: bigint;
 };
 
-type SalesActivityTreeRow = {
-  leadStatus: string;
-  leadCount: bigint;
-  callCount: bigint;
-  whatsappCount: bigint;
-  respondedCount: bigint;
-  noResponseCount: bigint;
-  interestedCount: bigint;
-  notInterestedCount: bigint;
-  detailSharedCount: bigint;
-  positiveCount: bigint;
-  orderedCount: bigint;
-};
-
-type NewLeadCreationCountRow = {
-  createdTodayCount: bigint;
-  createdBeforeTodayCount: bigint;
-};
+function utcStartOfDay(date: Date): Date {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+}
 
 export class DashboardService {
   async admin() {
@@ -219,8 +204,8 @@ export class DashboardService {
     };
   }
 
-  async sales(userId: string) {
-    const startOfToday = startOfTodayUTC();
+  async sales(userId: string, now = new Date()) {
+    const startOfToday = utcStartOfDay(now);
     const startOfTomorrow = new Date(startOfToday.getTime() + 24 * 60 * 60 * 1000);
     const endOfWeek = new Date(startOfToday);
     endOfWeek.setDate(endOfWeek.getDate() + (7 - endOfWeek.getUTCDay()));
@@ -237,7 +222,6 @@ export class DashboardService {
       weekFollowUpCount,
       activityMetrics,
       activityTreeRows,
-      newLeadCreationCountRows,
     ] = await Promise.all([
       prisma.lead.groupBy({
         by: ["status"],
@@ -316,58 +300,11 @@ export class DashboardService {
         WHERE lead."assignedUserId" = ${userId}
           AND event."occurredAt" >= ${startOfToday}
       `,
-      prisma.$queryRaw<SalesActivityTreeRow[]>`
-        ${todayActivityTreeCtes({ startOfToday, startOfTomorrow, assignedUserId: userId, statuses: ["NEW", "OLD", "CONVERTED"] })},
-        root_counts AS (
-          SELECT
-            "leadStatus",
-            COUNT(*) AS "leadCount",
-            COUNT(*) FILTER (WHERE "responded") AS "respondedCount",
-            COUNT(*) FILTER (WHERE NOT "responded") AS "noResponseCount",
-            COUNT(*) FILTER (WHERE "responded" AND "interest" IS DISTINCT FROM 'NOT_INTERESTED') AS "interestedCount",
-            COUNT(*) FILTER (WHERE "responded" AND "interest" = 'NOT_INTERESTED') AS "notInterestedCount",
-            COUNT(*) FILTER (WHERE "responded" AND "interest" = 'DETAIL_SHARED') AS "detailSharedCount",
-            COUNT(*) FILTER (WHERE "responded" AND "interest" = 'POSITIVE') AS "positiveCount",
-            COUNT(*) FILTER (WHERE "responded" AND "interest" = 'ORDERED') AS "orderedCount"
-          FROM lead_flow
-          GROUP BY "leadStatus"
-        ),
-        method_counts AS (
-          SELECT
-            "leadStatus",
-            COUNT(DISTINCT "leadId") FILTER (WHERE "action" = 'CALL') AS "callCount",
-            COUNT(DISTINCT "leadId") FILTER (WHERE "action" = 'WHATSAPP') AS "whatsappCount"
-          FROM contact_events
-          GROUP BY "leadStatus"
-        ),
-        statuses("leadStatus") AS (VALUES ('NEW'), ('OLD'), ('CONVERTED'))
-        SELECT
-          statuses."leadStatus" AS "leadStatus",
-          COALESCE(root_counts."leadCount", 0) AS "leadCount",
-          COALESCE(method_counts."callCount", 0) AS "callCount",
-          COALESCE(method_counts."whatsappCount", 0) AS "whatsappCount",
-          COALESCE(root_counts."respondedCount", 0) AS "respondedCount",
-          COALESCE(root_counts."noResponseCount", 0) AS "noResponseCount",
-          COALESCE(root_counts."interestedCount", 0) AS "interestedCount",
-          COALESCE(root_counts."notInterestedCount", 0) AS "notInterestedCount",
-          COALESCE(root_counts."detailSharedCount", 0) AS "detailSharedCount",
-          COALESCE(root_counts."positiveCount", 0) AS "positiveCount",
-          COALESCE(root_counts."orderedCount", 0) AS "orderedCount"
-        FROM statuses
-        LEFT JOIN root_counts ON root_counts."leadStatus" = statuses."leadStatus"
-        LEFT JOIN method_counts ON method_counts."leadStatus" = statuses."leadStatus"
-        ORDER BY statuses."leadStatus"
-      `,
-      prisma.$queryRaw<NewLeadCreationCountRow[]>`
-        SELECT
-          COUNT(*) FILTER (WHERE lead."createdAt" >= ${startOfToday} AND lead."createdAt" < ${startOfTomorrow}) AS "createdTodayCount",
-          COUNT(*) FILTER (WHERE lead."createdAt" < ${startOfToday}) AS "createdBeforeTodayCount"
-        FROM "Lead" lead
-        WHERE lead."assignedUserId" = ${userId}
-          AND lead."status" = 'NEW'
-          AND lead."isDeleted" = false
-          AND lead."isArchived" = false
-      `,
+      prisma.$queryRaw<ActivityTreeRangeRow[]>(activityTreeRangeSql({
+        from: startOfToday,
+        toExclusive: startOfTomorrow,
+        assignedUserIds: [userId],
+      })),
     ]);
 
     const [activityMetricsRow] = activityMetrics;
@@ -379,14 +316,13 @@ export class DashboardService {
     const noResponse = Number(activityMetricsRow?.noResponse ?? BigInt(0));
     const positive = Number(activityMetricsRow?.positive ?? BigInt(0));
     const notInterested = Number(activityMetricsRow?.notInterested ?? BigInt(0));
-    const newLeadCreationCounts = newLeadCreationCountRows[0];
     const activityTree = (["NEW", "OLD", "CONVERTED"] as const).map((status) => {
       const row = activityTreeRows.find((item) => item.leadStatus === status);
       return {
         status,
         leadCount: toCount(row?.leadCount),
-        createdTodayCount: status === "NEW" ? toCount(newLeadCreationCounts?.createdTodayCount) : 0,
-        createdBeforeTodayCount: status === "NEW" ? toCount(newLeadCreationCounts?.createdBeforeTodayCount) : 0,
+        createdTodayCount: toCount(row?.createdTodayCount),
+        createdBeforeTodayCount: toCount(row?.createdBeforeTodayCount),
         callCount: toCount(row?.callCount),
         whatsappCount: toCount(row?.whatsappCount),
         respondedCount: toCount(row?.respondedCount),
@@ -449,8 +385,8 @@ export class DashboardService {
 
   }
 
-  async team(managerId: string, selectedMemberId?: string): Promise<TeamDashboardData> {
-    const startOfToday = startOfTodayUTC();
+  async team(managerId: string, selectedMemberId?: string, now = new Date()): Promise<TeamDashboardData> {
+    const startOfToday = utcStartOfDay(now);
     const startOfTomorrow = new Date(startOfToday.getTime() + 24 * 60 * 60 * 1000);
     const startOfSevenDaysAgo = new Date(startOfToday.getTime() - 6 * 24 * 60 * 60 * 1000);
 
@@ -565,48 +501,12 @@ export class DashboardService {
           AND event."occurredAt" < ${startOfTomorrow}
         GROUP BY GROUPING SETS ((event."actorId"), ())
       `,
-      prisma.$queryRaw<SalesActivityTreeRow[]>`
-        ${todayActivityTreeCtes({ startOfToday, startOfTomorrow, assignedUserIds: memberScopeIds })},
-        root_counts AS (
-          SELECT
-            "leadStatus",
-            COUNT(*) AS "leadCount",
-            COUNT(*) FILTER (WHERE "responded") AS "respondedCount",
-            COUNT(*) FILTER (WHERE NOT "responded") AS "noResponseCount",
-            COUNT(*) FILTER (WHERE "responded" AND "interest" IS DISTINCT FROM 'NOT_INTERESTED') AS "interestedCount",
-            COUNT(*) FILTER (WHERE "responded" AND "interest" = 'NOT_INTERESTED') AS "notInterestedCount",
-            COUNT(*) FILTER (WHERE "responded" AND "interest" = 'DETAIL_SHARED') AS "detailSharedCount",
-            COUNT(*) FILTER (WHERE "responded" AND "interest" = 'POSITIVE') AS "positiveCount",
-            COUNT(*) FILTER (WHERE "responded" AND "interest" = 'ORDERED') AS "orderedCount"
-          FROM lead_flow
-          GROUP BY "leadStatus"
-        ),
-        method_counts AS (
-          SELECT
-            "leadStatus",
-            COUNT(DISTINCT "leadId") FILTER (WHERE "action" = 'CALL') AS "callCount",
-            COUNT(DISTINCT "leadId") FILTER (WHERE "action" = 'WHATSAPP') AS "whatsappCount"
-          FROM contact_events
-          GROUP BY "leadStatus"
-        ),
-        statuses("leadStatus") AS (VALUES ('NEW'), ('OLD'))
-        SELECT
-          statuses."leadStatus" AS "leadStatus",
-          COALESCE(root_counts."leadCount", 0) AS "leadCount",
-          COALESCE(method_counts."callCount", 0) AS "callCount",
-          COALESCE(method_counts."whatsappCount", 0) AS "whatsappCount",
-          COALESCE(root_counts."respondedCount", 0) AS "respondedCount",
-          COALESCE(root_counts."noResponseCount", 0) AS "noResponseCount",
-          COALESCE(root_counts."interestedCount", 0) AS "interestedCount",
-          COALESCE(root_counts."notInterestedCount", 0) AS "notInterestedCount",
-          COALESCE(root_counts."detailSharedCount", 0) AS "detailSharedCount",
-          COALESCE(root_counts."positiveCount", 0) AS "positiveCount",
-          COALESCE(root_counts."orderedCount", 0) AS "orderedCount"
-        FROM statuses
-        LEFT JOIN root_counts ON root_counts."leadStatus" = statuses."leadStatus"
-        LEFT JOIN method_counts ON method_counts."leadStatus" = statuses."leadStatus"
-        ORDER BY statuses."leadStatus"
-      `,
+      prisma.$queryRaw<ActivityTreeRangeRow[]>(activityTreeRangeSql({
+        from: startOfToday,
+        toExclusive: startOfTomorrow,
+        assignedUserIds: memberScopeIds,
+        statuses: ["NEW", "OLD"],
+      })),
       prisma.$queryRaw<Array<{ day: string; count: bigint }>>`
         SELECT
           to_char(date_trunc('day', "createdAt" AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS "day",

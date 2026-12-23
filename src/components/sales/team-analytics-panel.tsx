@@ -39,7 +39,6 @@ export function TeamAnalyticsPanel({
       if (version !== requestVersion.current) return;
       const nextData = response.data.data;
       setData(nextData);
-      if (!selectedMemberId && nextData.memberPerformance[0]) setSelectedMemberId(nextData.memberPerformance[0].userId);
     } catch {
       if (version === requestVersion.current) {
         setData(null);
@@ -102,15 +101,22 @@ export function TeamAnalyticsPanel({
       )}
 
       {(() => {
-      const selectedMember = data.memberPerformance.find((member) => member.userId === selectedMemberId) ?? data.memberPerformance[0];
+      const selectedMember = selectedMemberId
+        ? data.memberPerformance.find((member) => member.userId === selectedMemberId)
+        : undefined;
       return <>
       <div className="flex flex-wrap items-center gap-3">
         <label className="text-sm font-semibold" htmlFor="analytics-member">Team member</label>
         <Select id="analytics-member" aria-label="Select analytics team member" value={selectedMemberId ?? ""} onChange={(event) => setSelectedMemberId(event.target.value || null)} className="h-10 min-w-56">
+          <option value="">All team members</option>
           {data.memberPerformance.map((member) => <option key={member.userId} value={member.userId}>{member.name} · {formatSalesPrivilege(member.salesPrivilege)}{member.active ? "" : " · Inactive"}</option>)}
         </Select>
       </div>
-      {selectedMember ? <h2 className="text-lg font-semibold text-[var(--color-ink)]">Analytics for {selectedMember.name}{selectedMember.active ? "" : " (Inactive)"}</h2> : <h2 className="text-lg font-semibold">No team members assigned</h2>}
+      <h2 className="text-lg font-semibold text-[var(--color-ink)]">
+        {selectedMember
+          ? `Analytics for ${selectedMember.name}${selectedMember.active ? "" : " (Inactive)"}`
+          : "Team-wide analytics"}
+      </h2>
       {/* A. Selected member overview */}
       <section aria-label="Selected member overview" className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <KpiCard title="Assigned Leads" count={data.overview.assignedLeads} description="Non-deleted team leads" />

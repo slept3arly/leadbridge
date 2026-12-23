@@ -8,7 +8,7 @@ const monthlyDailyActivityFields = EXPORT_FIELDS["monthly-daily-activity"];
 
 export const MONTHLY_DAILY_ACTIVITY_EXPORT_SCHEMA: ExportSchema<MonthlyDailyActivityExportRow> = {
   id: "monthly-daily-activity",
-  worksheet: { name: "Monthly Activity", freezeHeaderRows: 2, freezeColumns: 0 },
+  worksheet: { name: "Monthly Activity", freezeHeaderRows: 2, freezeColumns: 3 },
   columns: monthlyDailyActivityFields.map((field) => ({
     id: field.id,
     header: field.header,

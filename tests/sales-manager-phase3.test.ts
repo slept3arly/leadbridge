@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { todayActivityTreeCtes } from "../src/lib/activity-tree-query";
+import { activityTreeRangeSql } from "../src/lib/activity-tree-query";
 import { TAG } from "../src/lib/cache-tags";
 import {
   buildEmptyTeamDashboard,
@@ -64,21 +64,24 @@ test("zeroFillDailyTrend produces 7 UTC days and fills missing days with zero", 
   assert.deepEqual(trends[6], { date: "2026-12-20", leadsCreated: 5, interactions: 0 });
 });
 
-test("todayActivityTreeCtes supports assignedUserIds and preserves assignedUserId behavior", () => {
-  const startOfToday = new Date("2026-12-20T00:00:00.000Z");
-  const startOfTomorrow = new Date("2026-12-21T00:00:00.000Z");
-
-  const single = todayActivityTreeCtes({ startOfToday, startOfTomorrow, assignedUserId: "rep-1" });
-  assert.match(single.sql, /lead\."assignedUserId" = \?/);
+test("activityTreeRangeSql supports personal, team and zero-member scopes with UTC half-open ranges", () => {
+  const from = new Date("2026-12-20T00:00:00.000Z");
+  const toExclusive = new Date("2026-12-22T00:00:00.000Z");
+  const single = activityTreeRangeSql({ from, toExclusive, assignedUserIds: ["rep-1"] });
+  assert.match(single.sql, /lead\."assignedUserId" IN/);
   assert.ok(single.values.includes("rep-1"));
+  assert.match(single.sql, /event\."occurredAt" < days\."dayStart" \+ INTERVAL '24 hours'/);
+  assert.match(single.sql, /entry\."type"::text = entry\."action"::text/);
+  assert.match(single.sql, /entry\."response" IS NOT NULL/);
+  assert.match(single.sql, /ARRAY_AGG/);
 
-  const multi = todayActivityTreeCtes({ startOfToday, startOfTomorrow, assignedUserIds: ["rep-1", "rep-2"] });
-  assert.match(multi.sql, /lead\."assignedUserId" IN/);
-  assert.ok(multi.values.includes("rep-1"));
-  assert.ok(multi.values.includes("rep-2"));
+  const team = activityTreeRangeSql({ from, toExclusive, assignedUserIds: ["rep-1", "rep-2"], statuses: ["NEW", "OLD"] });
+  assert.ok(team.values.includes("rep-2"));
+  assert.doesNotMatch(team.sql, /CONVERTED/);
 
-  const empty = todayActivityTreeCtes({ startOfToday, startOfTomorrow, assignedUserIds: [] });
+  const empty = activityTreeRangeSql({ from, toExclusive, assignedUserIds: [] });
   assert.doesNotMatch(empty.sql, /IN \(\)/);
+  assert.match(empty.sql, /0::bigint AS "leadCount"/);
 });
 
 test("extractUniqueManagerIds deduplicates and ignores null/undefined owners", () => {
@@ -102,6 +105,16 @@ test("GET /api/team/dashboard enforces permission and derives managerId from ses
   assert.match(routeSource, /TAG\.TEAM_DASHBOARD\(managerId\)/);
   assert.match(routeSource, /searchParams\.get\("memberId"\)/);
   assert.match(routeSource, /dashboard-team-v2-\$\{managerId\}-\$\{memberId \?\? "all"\}/);
+});
+
+test("Team analytics defaults to team-wide activity and only narrows after an explicit member selection", () => {
+  const panel = readFileSync(join(process.cwd(), "src/components/sales/team-analytics-panel.tsx"), "utf8");
+  const service = readFileSync(join(process.cwd(), "src/services/dashboard.service.ts"), "utf8");
+  assert.match(panel, /<option value="">All team members<\/option>/);
+  assert.doesNotMatch(panel, /if \(!selectedMemberId && nextData\.memberPerformance\[0\]\)/);
+  assert.match(panel, /"Team-wide analytics"/);
+  assert.match(service, /const memberScopeIds = selectedMemberId \? \[selectedMemberId\] : teamIds/);
+  assert.match(service, /assignedUserIds: memberScopeIds/);
 });
 
 test("cache-tags.ts remains pure without Prisma imports and isolates manager tags", () => {

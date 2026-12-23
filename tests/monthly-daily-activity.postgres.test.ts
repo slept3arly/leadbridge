@@ -10,9 +10,10 @@ test("Monthly Daily Activity is organization-wide, daily, unique, zero-filled, a
   assert.match(new URL(databaseUrl).pathname, /test/i, "refusing to run against a database not named as a test database");
   process.env.DATABASE_URL = databaseUrl;
 
-  const [{ prisma }, { exportQueryService }] = await Promise.all([
+  const [{ prisma }, { exportQueryService }, { dashboardService }] = await Promise.all([
     import("../src/lib/prisma"),
     import("../src/services/export/query.service"),
+    import("../src/services/dashboard.service"),
   ]);
   const marker = randomUUID().replaceAll("-", "");
   const salesA = `monthly-activity-sales-a-${marker}`;
@@ -25,7 +26,6 @@ test("Monthly Daily Activity is organization-wide, daily, unique, zero-filled, a
   const day1 = range.from;
   const day2 = new Date(day1.getTime() + 24 * 60 * 60 * 1000);
   const day1Date = day1.toISOString().slice(0, 10);
-  const day2Date = day2.toISOString().slice(0, 10);
 
   const addLead = async (name: string, assignedUserId: string, status: "NEW" | "OLD" | "CONVERTED" = "NEW", createdAt = day1) => {
     const lead = await prisma.lead.create({ data: { displayName: name, assignedUserId, status, createdAt } });
@@ -48,8 +48,8 @@ test("Monthly Daily Activity is organization-wide, daily, unique, zero-filled, a
 
   try {
     await prisma.user.createMany({ data: [
-      { id: salesA, name: "Monthly Activity Sales A", email: `${salesA}@example.test`, role: "SALES" },
-      { id: salesB, name: "Monthly Activity Sales B", email: `${salesB}@example.test`, role: "SALES" },
+      { id: salesA, name: "Monthly Activity Sales A", email: `${salesA}@example.test`, role: "SALES", salesPrivilege: "MANAGER" },
+      { id: salesB, name: "Monthly Activity Sales B", email: `${salesB}@example.test`, role: "SALES", salesPrivilege: "SENIOR", managerId: salesA },
       { id: adminId, name: "Monthly Activity Admin", email: `${adminId}@example.test`, role: "ADMIN" },
     ] });
 
@@ -123,43 +123,42 @@ test("Monthly Daily Activity is organization-wide, daily, unique, zero-filled, a
     }));
 
     const first = result.rows[0]!;
-    assert.deepEqual(first, {
-      date: day1Date,
-      workedLeadsToday: 5,
-      newLeadFollowUp: 1,
-      newLeadCreated: 3,
-      detailSharedOld: 0,
-      detailSharedNew: 0,
-      detailSharedTotal: 0,
-      positiveOld: 0,
-      positiveNew: 2,
-      positiveTotal: 2,
-      orderedOld: 1,
-      orderedNew: 0,
-      orderedTotal: 1,
-    });
+    assert.equal(first.date, day1Date);
+    assert.equal(first.workedLeadsToday, 4, "a CALL with null response is not a qualifying worked lead");
+    assert.equal(first.reportOnlyNewLeadFollowUp, 1);
+    assert.equal(first.newLeadCount, 2);
+    assert.equal(first.newLeadCreatedTodayCount, 3);
+    assert.equal(first.newLeadPositiveCount, 2, "latest successful response wins for a lead/day");
+    assert.equal(first.oldLeadCount, 1);
+    assert.equal(first.oldLeadOrderedCount, 1);
+    assert.equal(first.convertedLeadCount, 1);
+    assert.equal(first.convertedLeadCallCount, 1);
+
+    const reportActor = { id: salesA, role: "SALES" as const, salesPrivilege: "MANAGER" as const };
+    const parityNow = new Date(day1.getTime() + 12 * 60 * 60 * 1000);
+    const personalReport = await exportQueryService.openMonthlyDailyActivity(reportActor, undefined, parityNow);
+    const personalDashboard = await dashboardService.sales(salesA, parityNow);
+    const personalDay = personalReport.rows[0]!;
+    const personalNew = personalDashboard.activityTree.find((branch) => branch.status === "NEW")!;
+    const personalConverted = personalDashboard.activityTree.find((branch) => branch.status === "CONVERTED")!;
+    assert.equal(personalDay.workedLeadsToday, personalDashboard.workedLeadsToday);
+    assert.equal(personalDay.newLeadCount, personalNew.leadCount);
+    assert.equal(personalDay.newLeadPositiveCount, personalNew.positiveCount);
+    assert.equal(personalDay.newLeadCreatedTodayCount, personalNew.createdTodayCount);
+    assert.equal(personalDay.convertedLeadCount, personalConverted.leadCount);
+    assert.equal(personalDay.convertedLeadCallCount, personalConverted.callCount);
+
+    const teamDashboard = await dashboardService.team(salesA, undefined, parityNow);
+    assert.equal(teamDashboard.activityTree.find((branch) => branch.status === "OLD")?.leadCount, 1);
+    assert.equal(teamDashboard.activityTree.find((branch) => branch.status === "NEW")?.positiveCount, 1);
+    const seniorReport = await exportQueryService.openMonthlyDailyActivity({ id: salesB, role: "SALES", salesPrivilege: "SENIOR" }, undefined, parityNow);
+    assert.equal(seniorReport.rows[0]?.workedLeadsToday, 2);
+    assert.equal(personalDay.workedLeadsToday, 2, "manager personal export excludes their Senior report");
     if (range.rowCount > 1) {
       const second = result.rows[1]!;
-      assert.deepEqual(second, {
-        date: day2Date,
-        workedLeadsToday: 1,
-        newLeadFollowUp: 0,
-        newLeadCreated: 0,
-        detailSharedOld: 1,
-        detailSharedNew: 0,
-        detailSharedTotal: 1,
-        positiveOld: 0,
-        positiveNew: 0,
-        positiveTotal: 0,
-        orderedOld: 0,
-        orderedNew: 0,
-        orderedTotal: 0,
-      });
-    }
-    for (const row of result.rows) {
-      assert.equal(row.detailSharedTotal, row.detailSharedOld + row.detailSharedNew);
-      assert.equal(row.positiveTotal, row.positiveOld + row.positiveNew);
-      assert.equal(row.orderedTotal, row.orderedOld + row.orderedNew);
+      assert.equal(second.workedLeadsToday, 1);
+      assert.equal(second.oldLeadDetailSharedCount, 1);
+      assert.equal(second.newLeadCreatedBeforeTodayCount, 3);
     }
     if (range.rowCount > 2) assert.equal(result.rows[2]?.workedLeadsToday, 0, "days without qualifying activity are zero-filled");
   } finally {

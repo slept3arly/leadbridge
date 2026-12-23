@@ -160,13 +160,13 @@ test("Sales monthly report has one XLSX-only button and keeps its gated dashboar
 
 test("New Leads activity tree counts all active New leads by UTC creation day and links matching filters", () => {
   const dashboard = readFileSync("src/components/sales/sales-dashboard-client.tsx", "utf8");
-  const service = readFileSync("src/services/dashboard.service.ts", "utf8");
+  const aggregation = readFileSync("src/lib/activity-tree-query.ts", "utf8");
   assert.match(dashboard, /label="Created Today" count=\{branch\.createdTodayCount\}/);
   assert.match(dashboard, /label="Created Before Today" count=\{branch\.createdBeforeTodayCount\}/);
   assert.match(dashboard, /href=\{buildNewLeadCreatedHref\(true\)\}/);
   assert.match(dashboard, /href=\{buildNewLeadCreatedHref\(false\)\}/);
-  assert.match(service, /COUNT\(\*\) FILTER \(WHERE lead\."createdAt" >= \$\{startOfToday\} AND lead\."createdAt" < \$\{startOfTomorrow\}\)/);
-  assert.match(service, /lead\."status" = 'NEW'[\s\S]*lead\."isDeleted" = false[\s\S]*lead\."isArchived" = false/);
+  assert.match(aggregation, /lead\."createdAt" >= days\."dayStart" AND lead\."createdAt" < days\."dayStart" \+ INTERVAL '24 hours'/);
+  assert.match(aggregation, /lead\."status"::text IN \(\$\{Prisma\.join\(statuses\)\}\)[\s\S]*lead\."isDeleted" = false[\s\S]*lead\."isArchived" = false/);
   assert.match(buildNewLeadCreatedHref(true, new Date("2026-12-22T12:00:00Z")), /dateFrom=2026-12-22T00%3A00%3A00\.000Z/);
   assert.match(buildNewLeadCreatedHref(false, new Date("2026-12-22T12:00:00Z")), /dateTo=2026-12-21T23%3A59%3A59\.999Z/);
 });
