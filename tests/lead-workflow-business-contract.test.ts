@@ -91,6 +91,7 @@ test("central label catalogs cover every workflow enum value without changing st
   assert.equal(ACTIVITY_INTEREST_OPTIONS.find(({ value }) => value === "POSITIVE")?.label, "Positive");
   assert.equal(ACTIVITY_INTEREST_OPTIONS.find(({ value }) => value === "ORDERED")?.label, "Ordered");
   assert.equal(ACTIVITY_REASON_OPTIONS.find(({ value }) => value === "CALL_CUT_HOLD")?.label, "Call cut/Hold");
+  assert.equal(ACTIVITY_REASON_OPTIONS.find(({ value }) => value === "FREE_SAMPLE")?.label, "Free Sample");
   assert.equal(FOLLOW_UP_STATUSES.find(({ value }) => value === "PENDING")?.label, "To do");
   assert.deepEqual(getActivityResponseOptions("CALL").map(({ value }) => value), ["PICKED_UP", "NOT_PICKED_UP", "INVALID_NUMBER", "SWITCHED_OFF"]);
   assert.deepEqual(getActivityResponseOptions("WHATSAPP").map(({ value }) => value), ["REPLIED", "NOT_REPLIED"]);
@@ -141,6 +142,12 @@ test("ORDERED is added as an additive enum migration", () => {
   const migration = readFileSync("prisma/migrations/20261207120000_add_ordered_interest/migration.sql", "utf8");
   assert.match(migration, /ALTER TYPE "InterestType" ADD VALUE 'ORDERED';/);
   assert.equal(enumValues("InterestType").includes("ORDERED"), true);
+});
+
+test("FREE_SAMPLE is an additive ActivityReason enum migration", () => {
+  const migration = readFileSync("prisma/migrations/20261223120000_add_free_sample_activity_reason/migration.sql", "utf8");
+  assert.match(migration, /ALTER TYPE "ActivityReason" ADD VALUE 'FREE_SAMPLE';/);
+  assert.equal(enumValues("ActivityReason").includes("FREE_SAMPLE"), true);
 });
 
 test("interaction contract requires compatible responses and conditional interest", () => {

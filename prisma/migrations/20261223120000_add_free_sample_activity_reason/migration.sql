@@ -1,0 +1,1 @@
+ALTER TYPE "ActivityReason" ADD VALUE 'FREE_SAMPLE';

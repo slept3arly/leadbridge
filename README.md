@@ -22,9 +22,10 @@ The application is structured as a Next.js App Router application backed by Post
 ```bash
 pnpm install
 pnpm db:generate
-pnpm db:migrate
+pnpm db:migrate:deploy
 pnpm prisma db seed
 pnpm dev
+
 ```
 
 Open [http://localhost:3000](http://localhost:3000) to access the application.

@@ -68,6 +68,7 @@ test("new Reason values preserve the conditional NOT_INTERESTED rule and canonic
     ["COSMETIC_PRODUCTS_AND_TREATMENTS", "Cosmetic Products & Treatments"],
     ["TRADITIONAL_CLASSICAL_HEALTHCARE_PRODUCTS", "Traditional / Classical Healthcare Products"],
     ["NUTRACEUTICALS_AND_DIETARY_SUPPLEMENTS", "Nutraceuticals & Dietary Supplements"],
+    ["FREE_SAMPLE", "Free Sample"],
   ] as const;
   for (const [value, label] of added) {
     assert.equal(activityReasonSchema.safeParse(value).success, true);
@@ -75,7 +76,7 @@ test("new Reason values preserve the conditional NOT_INTERESTED rule and canonic
     assert.equal(interactionActivitySchema.safeParse({ ...validActivity, interest: "NOT_INTERESTED", reason: value }).success, true);
     assert.equal(leadProgressRequestSchema.safeParse({ ...validActivity, interest: "NOT_INTERESTED", reason: value }).success, true);
   }
-  assert.deepEqual(added.map(([value]) => ACTIVITY_REASON_OPTIONS.some((option) => option.value === value)), [true, true, true]);
+  assert.deepEqual(added.map(([value]) => ACTIVITY_REASON_OPTIONS.some((option) => option.value === value)), [true, true, true, true]);
   assert.equal(interactionActivitySchema.safeParse({ ...validActivity, interest: "POSITIVE", reason: added[0][0] }).success, false);
   assert.equal(interactionActivitySchema.safeParse({ ...validActivity, interest: "NOT_INTERESTED", reason: null }).success, false);
 });
@@ -95,6 +96,10 @@ test("new Interest values and Call cut/Hold are accepted without changing Not In
   assert.equal(getActivityReasonLabel("CALL_CUT_HOLD"), "Call cut/Hold");
   assert.equal(interactionActivitySchema.safeParse({ ...validActivity, interest: "NOT_INTERESTED", reason: "CALL_CUT_HOLD" }).success, true);
   assert.equal(interactionActivitySchema.safeParse({ ...validActivity, interest: "DETAIL_SHARED", reason: "CALL_CUT_HOLD" }).success, false);
+  assert.equal(activityReasonSchema.safeParse("FREE_SAMPLE").success, true);
+  assert.equal(getActivityReasonLabel("FREE_SAMPLE"), "Free Sample");
+  assert.equal(interactionActivitySchema.safeParse({ ...validActivity, interest: "NOT_INTERESTED", reason: "FREE_SAMPLE" }).success, true);
+  assert.equal(interactionActivitySchema.safeParse({ ...validActivity, interest: "POSITIVE", reason: "FREE_SAMPLE" }).success, false);
 });
 
 test("lead contact validation accepts either method, trims email, and normalizes empty optional values", () => {

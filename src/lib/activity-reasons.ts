@@ -14,6 +14,7 @@ export const ACTIVITY_REASON_OPTIONS = [
   { value: "TRADITIONAL_CLASSICAL_HEALTHCARE_PRODUCTS", label: "Traditional / Classical Healthcare Products" },
   { value: "NUTRACEUTICALS_AND_DIETARY_SUPPLEMENTS", label: "Nutraceuticals & Dietary Supplements" },
   { value: "CALL_CUT_HOLD", label: "Call cut/Hold" },
+  { value: "FREE_SAMPLE", label: "Free Sample" },
 ] as const;
 
 export const ACTIVITY_REASON_VALUES = ACTIVITY_REASON_OPTIONS.map((option) => option.value);
