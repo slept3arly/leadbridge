@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { activityTreeRangeSql } from "../src/lib/activity-tree-query";
+import { toUtcDatabaseTimestamp } from "../src/lib/utils";
 import {
   EXPORT_CATEGORIES,
   EXPORT_CATEGORY_IDS,
@@ -116,6 +118,27 @@ test("monthly daily activity defaults to current UTC month through today with on
   assert.equal(range.toExclusive.toISOString(), "2026-12-17T00:00:00.000Z");
   assert.equal(range.rowCount, 16);
   assert.equal(getMonthlyDailyActivityDateRange(new Date("2026-03-01T00:00:00.000Z")).rowCount, 1);
+});
+
+test("monthly activity buckets use UTC-naive database timestamps and half-open day boundaries", () => {
+  const range = getMonthlyDailyActivityDateRange(new Date("2026-04-01T00:15:00+05:30"));
+  assert.equal(range.from.toISOString(), "2026-03-01T00:00:00.000Z");
+  assert.equal(range.toExclusive.toISOString(), "2026-04-01T00:00:00.000Z");
+  assert.equal(range.rowCount, 31);
+
+  const start = new Date("2026-12-23T00:00:00.000Z");
+  const nextStart = new Date("2026-12-24T00:00:00.000Z");
+  assert.equal(toUtcDatabaseTimestamp(start), "2026-12-23 00:00:00.000");
+  assert.equal(toUtcDatabaseTimestamp(new Date(start.getTime() - 1)), "2026-12-22 23:59:59.999");
+  assert.equal(toUtcDatabaseTimestamp(new Date(nextStart.getTime() - 1)), "2026-12-23 23:59:59.999");
+  assert.equal(toUtcDatabaseTimestamp(nextStart), "2026-12-24 00:00:00.000");
+
+  const query = activityTreeRangeSql({ from: start, toExclusive: nextStart, assignedUserIds: ["fixed-user"] });
+  assert.match(query.sql, /timestamp without time zone/);
+  assert.match(query.sql, /event\."occurredAt" >= days\."dayStart"/);
+  assert.match(query.sql, /event\."occurredAt" < days\."dayStart" \+ INTERVAL '24 hours'/);
+  assert.doesNotMatch(query.sql, /timestamptz/);
+  assert.ok(query.values.includes("2026-12-23 00:00:00.000"));
 });
 
 test("download metadata preserves CSV defaults and names both monthly formats by report month", () => {

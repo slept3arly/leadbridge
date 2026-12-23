@@ -65,6 +65,12 @@ export function endOfTodayUTC(): Date {
   return new Date(startOfTodayUTC().getTime() + 24 * 60 * 60 * 1000 - 1);
 }
 
+/** UTC wall-clock text for PostgreSQL TIMESTAMP WITHOUT TIME ZONE columns. */
+export function toUtcDatabaseTimestamp(date: Date): string {
+  if (!Number.isFinite(date.getTime())) throw new RangeError("A valid UTC timestamp is required.");
+  return date.toISOString().slice(0, 23).replace("T", " ");
+}
+
 export function daysSince(date: Date): number {
   return Math.floor((Date.now() - date.getTime()) / (1000 * 60 * 60 * 24));
 }

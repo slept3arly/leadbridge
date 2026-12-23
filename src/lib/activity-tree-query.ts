@@ -1,5 +1,6 @@
 import { Prisma } from "@/generated/prisma/client";
 import { SUCCESSFUL_ACTIVITY_RESPONSE_VALUES } from "@/lib/activity-options";
+import { toUtcDatabaseTimestamp } from "@/lib/utils";
 
 export const ACTIVITY_TREE_STATUSES = ["NEW", "OLD", "CONVERTED"] as const;
 export type ActivityTreeStatus = (typeof ACTIVITY_TREE_STATUSES)[number];
@@ -33,6 +34,8 @@ export function todayActivityTreeCtes({
   assignedUserId?: string;
   statuses?: readonly ActivityTreeStatus[];
 }) {
+  const startUtc = toUtcDatabaseTimestamp(startOfToday);
+  const tomorrowUtc = toUtcDatabaseTimestamp(startOfTomorrow);
   const salesScope = assignedUserId ? Prisma.sql`AND lead."assignedUserId" = ${assignedUserId}` : Prisma.empty;
   return Prisma.sql`
     WITH contact_events AS (
@@ -46,7 +49,7 @@ export function todayActivityTreeCtes({
       WHERE lead."isDeleted" = false AND lead."isArchived" = false
         AND lead."status"::text IN (${Prisma.join(statuses)}) ${salesScope}
         AND event."type" = 'INTERACTION'
-        AND event."occurredAt" >= ${startOfToday} AND event."occurredAt" < ${startOfTomorrow}
+        AND event."occurredAt" >= ${startUtc}::timestamp without time zone AND event."occurredAt" < ${tomorrowUtc}::timestamp without time zone
         AND entry."type" IN ('CALL', 'WHATSAPP') AND entry."action" IN ('CALL', 'WHATSAPP')
         AND entry."type"::text = entry."action"::text AND entry."response" IS NOT NULL
     ), lead_flow AS (
@@ -61,7 +64,10 @@ export function todayActivityTreeCtes({
 
 /**
  * Authoritative Daily Activity aggregation. Dates are UTC day starts and the
- * range is half-open. Owner and status are intentionally current Lead values.
+ * range is half-open. ActivityEvent timestamps are stored as TIMESTAMP without
+ * time zone, so boundaries are bound as UTC wall-clock timestamps to avoid
+ * implicit conversion through the PostgreSQL session timezone. Owner and
+ * status are intentionally current Lead values.
  */
 export function activityTreeRangeSql({
   from,
@@ -74,11 +80,12 @@ export function activityTreeRangeSql({
   assignedUserIds: readonly string[];
   statuses?: readonly ActivityTreeStatus[];
 }) {
+  const fromUtc = toUtcDatabaseTimestamp(from);
   const dayCount = Math.max(0, Math.ceil((toExclusive.getTime() - from.getTime()) / 86_400_000));
   if (dayCount === 0 || assignedUserIds.length === 0 || statuses.length === 0) {
     return Prisma.sql`
       SELECT
-        to_char(days."dayStart" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS "date",
+        to_char(days."dayStart", 'YYYY-MM-DD') AS "date",
         status."leadStatus"::text AS "leadStatus",
         0::bigint AS "leadCount", 0::bigint AS "callCount", 0::bigint AS "whatsappCount",
         0::bigint AS "respondedCount", 0::bigint AS "noResponseCount", 0::bigint AS "interestedCount",
@@ -86,7 +93,7 @@ export function activityTreeRangeSql({
         0::bigint AS "orderedCount", 0::bigint AS "createdTodayCount", 0::bigint AS "createdBeforeTodayCount"
       FROM generate_series(0, GREATEST(${dayCount} - 1, 0)) AS generated(offset_day)
       CROSS JOIN (VALUES ('NEW'::text), ('OLD'::text), ('CONVERTED'::text)) status("leadStatus")
-      CROSS JOIN LATERAL (SELECT ${from}::timestamptz + (generated.offset_day * INTERVAL '24 hours') AS "dayStart") days
+      CROSS JOIN LATERAL (SELECT ${fromUtc}::timestamp without time zone + (generated.offset_day * INTERVAL '24 hours') AS "dayStart") days
       WHERE status."leadStatus" IN (${Prisma.join(statuses)})
       ORDER BY days."dayStart", status."leadStatus"
     `;
@@ -94,7 +101,7 @@ export function activityTreeRangeSql({
 
   return Prisma.sql`
     WITH days AS (
-      SELECT ${from}::timestamptz + (offset_day * INTERVAL '24 hours') AS "dayStart"
+      SELECT ${fromUtc}::timestamp without time zone + (offset_day * INTERVAL '24 hours') AS "dayStart"
       FROM generate_series(0, ${dayCount - 1}) AS generated(offset_day)
     ), statuses("leadStatus") AS (
       VALUES ${Prisma.join(statuses.map((status) => Prisma.sql`(${status}::text)`))}
@@ -157,7 +164,7 @@ export function activityTreeRangeSql({
       GROUP BY days."dayStart"
     )
     SELECT
-      to_char(days."dayStart" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS "date",
+      to_char(days."dayStart", 'YYYY-MM-DD') AS "date",
       statuses."leadStatus"::text AS "leadStatus",
       COALESCE(root."leadCount", 0) AS "leadCount",
       COALESCE(method."callCount", 0) AS "callCount",

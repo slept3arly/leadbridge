@@ -2,6 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { getMonthlyDailyActivityDateRange } from "../src/lib/export/monthly-daily-activity";
+import { MONTHLY_DAILY_ACTIVITY_EXPORT_SCHEMA, toMonthlyDailyActivityExportRows } from "../src/lib/export/monthly-daily-activity-schema";
+import { generateXlsx } from "../src/services/export/xlsx-generator";
+import ExcelJS from "exceljs";
 
 const databaseUrl = process.env.LEADBRIDGE_TEST_DATABASE_URL;
 
@@ -62,6 +65,8 @@ test("Monthly Daily Activity is organization-wide, daily, unique, zero-filled, a
     const archivedLead = await addLead("Archived lead excluded", salesA);
     const deletedLead = await addLead("Deleted lead excluded", salesA);
     const nonSalesOwnerLead = await addLead("Non-Sales owner excluded", adminId);
+    const lateBoundaryLead = await addLead("Last millisecond of UTC day", salesA, "OLD");
+    const nextBoundaryLead = await addLead("First millisecond of next UTC day", salesA, "CONVERTED");
     await prisma.lead.update({ where: { id: archivedLead }, data: { isArchived: true } });
     await prisma.lead.update({ where: { id: deletedLead }, data: { isDeleted: true } });
 
@@ -99,6 +104,8 @@ test("Monthly Daily Activity is organization-wide, daily, unique, zero-filled, a
       ]),
       addInteraction(oldLead, adminId, day2, [{ type: "CALL", response: "PICKED_UP", interest: "DETAIL_SHARED" }]),
       addInteraction(convertedLead, salesA, day1, [{ type: "CALL", response: "PICKED_UP" }]),
+      addInteraction(lateBoundaryLead, salesA, new Date(day2.getTime() - 1), [{ type: "CALL", response: "PICKED_UP" }]),
+      addInteraction(nextBoundaryLead, salesA, day2, [{ type: "WHATSAPP", response: "REPLIED" }]),
       prisma.activityEvent.create({
         data: {
           leadId: noResponseLead,
@@ -121,15 +128,25 @@ test("Monthly Daily Activity is organization-wide, daily, unique, zero-filled, a
       const date = new Date(day1.getTime() + index * 24 * 60 * 60 * 1000);
       return date.toISOString().slice(0, 10);
     }));
+    const workbookBytes = await generateXlsx(MONTHLY_DAILY_ACTIVITY_EXPORT_SCHEMA, toMonthlyDailyActivityExportRows(result.rows));
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(Buffer.from(workbookBytes) as unknown as Parameters<typeof workbook.xlsx.load>[0]);
+    const sheet = workbook.getWorksheet("Monthly Activity")!;
+    assert.equal(sheet.columnCount, 16);
+    for (const [index, row] of result.rows.entries()) {
+      assert.equal((sheet.getCell(index + 3, 2).value as Date).toISOString().slice(0, 10), row.date);
+      assert.equal(sheet.getCell(index + 3, 3).value, row.workedLeadsToday);
+      assert.equal(row.workedLeadsToday, row.newLeadCount + row.oldLeadCount + row.convertedLeadCount);
+    }
 
     const first = result.rows[0]!;
     assert.equal(first.date, day1Date);
-    assert.equal(first.workedLeadsToday, 4, "a CALL with null response is not a qualifying worked lead");
+    assert.equal(first.workedLeadsToday, 5, "the null-response CALL is excluded and the last millisecond is included");
     assert.equal(first.reportOnlyNewLeadFollowUp, 1);
     assert.equal(first.newLeadCount, 2);
     assert.equal(first.newLeadCreatedTodayCount, 3);
     assert.equal(first.newLeadPositiveCount, 2, "latest successful response wins for a lead/day");
-    assert.equal(first.oldLeadCount, 1);
+    assert.equal(first.oldLeadCount, 2);
     assert.equal(first.oldLeadOrderedCount, 1);
     assert.equal(first.convertedLeadCount, 1);
     assert.equal(first.convertedLeadCallCount, 1);
@@ -153,10 +170,11 @@ test("Monthly Daily Activity is organization-wide, daily, unique, zero-filled, a
     assert.equal(teamDashboard.activityTree.find((branch) => branch.status === "NEW")?.positiveCount, 1);
     const seniorReport = await exportQueryService.openMonthlyDailyActivity({ id: salesB, role: "SALES", salesPrivilege: "SENIOR" }, undefined, parityNow);
     assert.equal(seniorReport.rows[0]?.workedLeadsToday, 2);
-    assert.equal(personalDay.workedLeadsToday, 2, "manager personal export excludes their Senior report");
+    assert.equal(personalDay.workedLeadsToday, 3, "manager personal export excludes their Senior report");
     if (range.rowCount > 1) {
       const second = result.rows[1]!;
-      assert.equal(second.workedLeadsToday, 1);
+      assert.equal(second.workedLeadsToday, 2, "the exact next-day boundary is assigned to the next bucket");
+      assert.equal(second.convertedLeadCount, 1);
       assert.equal(second.oldLeadDetailSharedCount, 1);
       assert.equal(second.newLeadCreatedBeforeTodayCount, 3);
     }

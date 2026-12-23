@@ -36,6 +36,7 @@ import {
 } from "@/services/export/projections";
 import { authorizeExportCategory, authorizeLeadExportFilters } from "@/services/export/authorization";
 import { ServiceError } from "@/lib/service-errors";
+import { toUtcDatabaseTimestamp } from "@/lib/utils";
 import {
   assertExportRowLimit,
   EXPORT_QUERY_MAX_WAIT_MS,
@@ -178,6 +179,7 @@ export class ExportQueryService {
     authorizeExportCategory(actor, "monthly-daily-activity");
     parseRequest(monthlyDailyActivityExportFiltersSchema, {});
     const range = getMonthlyDailyActivityDateRange(now);
+    const fromUtc = toUtcDatabaseTimestamp(range.from);
     const result = await this.run(async (tx) => {
       const owners = await tx.user.findMany({
         where: actor.role === "ADMIN"
@@ -197,7 +199,7 @@ export class ExportQueryService {
         ? Promise.resolve([] as Array<{ date: string; count: bigint }>)
         : tx.$queryRaw<Array<{ date: string; count: bigint }>>`
             WITH days AS (
-              SELECT ${range.from}::timestamptz + (offset_day * INTERVAL '24 hours') AS "dayStart"
+              SELECT ${fromUtc}::timestamp without time zone + (offset_day * INTERVAL '24 hours') AS "dayStart"
               FROM generate_series(0, ${range.rowCount - 1}) AS generated(offset_day)
             ), eligible_leads AS (
               SELECT lead."id"
